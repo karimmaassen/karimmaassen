@@ -132,9 +132,9 @@ function menu(name='home'){
         '<p class="description">'+puzzles.length+' puzzles. Limited moves. No timer.</p>'+
         button('daily','Daily Cubicle','gold',best?'check':'star')+
         '<div class="description dailyDetail"><div>'+dayLabel(menuDay)+' · '+detail+'</div>'+
-        '<div class="dailyLinks">'+streak+
-        (best?'<button class="shareBest" data-do="share">'+icon('share')+'<span>Share best</span></button>':
-          streak?'':'New at midnight in New York.')+'</div></div>')
+        (streak||best?'<div class="dailyLinks">'+streak+
+          (best?'<button class="shareBest" data-do="share">'+icon('share')+'<span>Share best</span></button>':'')+
+          '</div>':'')+'</div>')
       const options=stack(button('how','How to play','coal','help')+
         button('settings','Settings','coal','gear')+
         button('scores','High scores','coal','trophy'))
