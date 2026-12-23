@@ -267,7 +267,8 @@ body[data-screen="game"] :is(.satellite,.cube){animation-play-state:paused}
 .credit{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:.7em;row-gap:5px;width:min(94vw,420px);bottom:max(calc(env(safe-area-inset-bottom) + 4px),2.5dvh)}
 .coffee{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;color:#ffda80;font-size:clamp(13px,min(3.9vw,2dvh),17px);text-shadow:0 2px #382037}
 .coffee svg{width:24px;flex:none;filter:drop-shadow(0 2px #180f2c)}
-.coffee:hover,.coffee:focus-visible{color:#fff3cd;text-decoration:underline;text-underline-offset:4px}
+.coffee span{text-decoration:underline;text-underline-offset:4px}
+.coffee:hover,.coffee:focus-visible{color:#fff3cd}
 .coffee:focus-visible{outline:2px solid currentColor}
 @media (orientation:landscape) and (max-height:600px){
   .credit{width:auto;flex-wrap:nowrap;white-space:nowrap;bottom:env(safe-area-inset-bottom);font-size:clamp(9px,1.8vw,12px);letter-spacing:.6px}
@@ -353,6 +354,25 @@ body[data-screen="puzzles"] .below{margin-top:2dvh}
 .dailyLinks{gap:14px;vertical-align:middle}
 .dailyLinks .shareBest{margin:0;padding:0}
 .winStreak{display:block;margin:10px auto;font-size:1.13em}
+.dailyCoffee{width:100%;margin-top:clamp(7px,1.3dvh,14px);color:var(--dim);font-size:clamp(14px,1.9dvh,17px)}
+.dailyCoffee p{display:flex;align-items:center;gap:12px}
+.dailyCoffee p::before,.dailyCoffee p::after{content:"";flex:1;height:1px;background:#515670}
+.dailyCoffee .coffee{margin:0 auto;font-family:var(--px);font-size:clamp(13px,min(4vw,2.1dvh),16px);letter-spacing:.5px}
+.panel:has(.dailyCoffee){padding-bottom:clamp(8px,2dvh,22px);max-height:calc(100dvh - 34px);overflow-y:auto;justify-content:safe center}
+@media (orientation:portrait) and (max-height:640px){
+  .overlay:has(.dailyCoffee){padding-top:56px}
+  .panel:has(.dailyCoffee){padding-block:10px;max-height:calc(100dvh - 90px)}
+  .panel:has(.dailyCoffee) .winStreak{margin:4px auto}
+}
+@media (orientation:landscape) and (max-height:430px){
+  .overlay:has(.dailyCoffee){padding-right:clamp(0px,550px - 100vw,100vw - 350px)}
+  .panel:has(.dailyCoffee){width:clamp(320px,100vw - 230px,440px);padding:6px 12px;--gap:5px}
+  .panel:has(.dailyCoffee) .heading{margin:0 0 4px}
+  .panel:has(.dailyCoffee) .description{max-width:100%;margin-bottom:8px}
+  .dailyCoffee{display:flex;justify-content:center;align-items:center;gap:12px;margin:0;font-size:13px}
+  .dailyCoffee p::before,.dailyCoffee p::after{display:none}
+  .dailyCoffee .coffee{margin:0;min-height:36px;font-size:12px;letter-spacing:0}
+}
 @media (orientation:portrait) and (max-height:620px){
   .saved .dailyLinks{gap:10px}
   .saved .dailyLinks .shareBest{min-height:23px;margin:0}

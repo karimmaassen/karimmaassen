@@ -103,7 +103,7 @@ function coffeeLink(){
       <path fill="#ffc34c" d="M1 6h2v5H1zm1 5h2v1h8v-1h1V7h1v5h-1v1h-2v1H4v-1H2zM0 15h15v1H0z"/>
       <path fill="#fa2488" d="M5 8h2v1h1V8h2v2H9v1H8v1H7v-1H6v-1H5z"/>
     </svg>
-    Buy Karim a cup of coffee
+    <span>Buy Karim a cup of coffee</span>
   </a>`
 }
 function menu(name='home'){
@@ -870,7 +870,8 @@ function dialog(which,newIndex){
       '<span class="winStreak">'+streakLabel(game.day)+'</span>'+
       (game.day===dayKey()?'Next puzzle at midnight in New York.':'A new Daily Cubicle is ready.')
     buttons=button('share','Share result','gold','share')+
-      (game.day===dayKey()?button('retry','Replay','pink','retry'):button('daily','Daily Cubicle','pink','star'))+home
+      (game.day===dayKey()?button('retry','Replay','pink','retry'):button('daily','Daily Cubicle','pink','star'))+home+
+      '<div class="dailyCoffee"><p>Enjoyed that?</p>'+coffeeLink()+'</div>'
   }else if(which==='win'){
     ic='trophy'
     const last=puzzleNum===puzzles.length
@@ -1060,7 +1061,7 @@ document.addEventListener('keydown',e=>{
   if(k==='m'&&!e.repeat){action('sound');return}
   if(overlay||!game){
     if(k.startsWith('arrow')){
-      const all=[...document.querySelectorAll(overlay?'.panel button':'.page button, .page a[href]')]
+      const all=[...document.querySelectorAll(overlay?'.panel button, .panel a[href]':'.page button, .page a[href]')]
       const jump=screen==='puzzles'&&!overlay?6:1
       const pos=all.indexOf(document.activeElement)
       const delta={arrowup:-jump,arrowdown:jump,arrowleft:-1,arrowright:1}[k]
