@@ -1,8 +1,5 @@
-// Precomputed from the fixed challenges. Each key is a reachable, settled
-// board with a winning continuation. Values are the required moves left.
-// Search all legal slides, including linked bands, up to each puzzle's
-// budget. Keep only nodes leading to an empty board, including alternate
-// routes. Block coordinates matter when equal colors meet in a larger area.
+// Precomputed short paths for hints. An unknown position can still have
+// a solution. Only the unrestricted search in finish.js can rule it out.
 const routes=[
   // Puzzle 1
   {
@@ -445,9 +442,9 @@ const routes=[
   }
 ]
 
-export function canFinishPuzzle(index,{board,blocks},remaining,large){
-  if(!board.length)return true
+export function knownDistance(index,{board,blocks},large){
+  if(!board.length)return 0
   const cells=board.map(row=>row.join('')).join('.')
   const pieces=large?'/'+blocks.map(({x,y})=>''+x+y).sort().join(''):''
-  return routes[index]?.[cells+pieces]<=remaining
+  return routes[index]?.[cells+pieces]
 }

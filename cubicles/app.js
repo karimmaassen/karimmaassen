@@ -4,8 +4,8 @@ import {dayKey,dayLabel,dailyPuzzle,dailyStreak,recordDaily} from './daily.js?v=
 import {wrap,shift,resolve,moves,blockMove,enduranceBlocks,BIG_LEVEL,difficulties,makeBoard,squares,atSquare,cursorStep,
   bandFor,snap,slideBand,afterClear,LIMIT,pace,spawn,refill,lineScore,CLEAR_BONUS,LEVEL_SECONDS,OPENING_DELAY,
   approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=1.1.1'
-import {dailyCheck} from './finish.js?v=1.1.1'
-import {canFinishPuzzle} from './routes.js?v=1.1.1'
+import {canClear} from './finish.js?v=1.1.9'
+import {knownDistance} from './routes.js?v=1.1.9'
 import {beginPath,trace,nearest} from './controls.js?v=1.1.7'
 import {unlock,sound,audioSettings} from './sound.js?v=1.1.3'
 
@@ -129,7 +129,7 @@ function menu(name='home'){
         button('endurance','Endurance','pink','clock')+
         '<p class="description">Survive the waves as they speed up.</p>'+
         button('puzzles','Puzzle challenge','blue','puzzle')+
-        '<p class="description">'+puzzles.length+' puzzles. Limited moves. No timer.</p>'+
+        '<p class="description">'+puzzles.length+' puzzles. Unlimited moves.</p>'+
         button('daily','Daily Cubicle','gold',best?'check':'star')+
         '<div class="description dailyDetail"><div>'+dayLabel(menuDay)+' · '+detail+'</div>'+
         (streak||best?'<div class="dailyLinks">'+streak+
@@ -183,6 +183,8 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 const endurance=()=>game?.mode==='end'
 const training=()=>game?.mode==='lesson'
 const daily=()=>game?.mode==='daily'
+const DAILY_RESCUES=3
+const canRescue=()=>daily()&&game.rescues>0&&!!game.rescue
 const puzzle=()=>daily()?puzzleOfDay(game.day):puzzles[game.index]
 const canHint=()=>training()||game?.mode==='puzzle'
 const bigPuzzle=()=>game?.mode==='puzzle'&&puzzle().large
@@ -190,7 +192,6 @@ function currentBlocks(){
   if(endurance())return enduranceBlocks(game.board,game.level,game.blocks)
   return bigPuzzle()?squares(game.board,game.blocks):[]
 }
-const remaining=()=>puzzle().solution.length-game.history.length
 let keyDistance=1,cell=0, deferredPause=false, timerSecond=-1
 function snapshot(){
   if(!game||training()||busy||!game.board.length||game.over)return
@@ -210,7 +211,8 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
     game.board=endurance()?makeBoard(index,level):puzzle().board
   }
   if(daily()){
-    // Migrate old attempts without retaining any undo states.
+    // Older saves get the same allowance as a new attempt, never a free undo.
+    game.rescues??=DAILY_RESCUES
     game.moves=Math.max(game.moves||0,game.history.length)
     game.history=[]
     game.points=[]
@@ -235,11 +237,11 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
   document.body.dataset.screen=screen='game'
   const stat=(tag,id,num,right='')=>'<div class="stats '+right+'"><div class="tag">'+tag+'</div><div class="number" id="'+id+'">'+num+'</div></div>'
   const one=daily()?stat('Daily Cubicle','level',dayLabel(game.day)):endurance()?stat(difficulties[index].name,'level','Level '+pad(level)):stat(training()?'How to play':'Challenge','level',(training()?'Step ':'Puzzle ')+pad(index+1))
-  const two=stat(endurance()?'Score':daily()?'Moves':'Moves left','value','','right')
-  const best=daily()&&Number(results[game.day])
+  const two=stat(endurance()?'Score':training()?'Moves left':'Moves','value','','right')
+  const best=daily()?Number(results[game.day]):store.solved[index]
   const streak=daily()?streakLabel(game.day):''
-  const meter=daily()?'<div class="dailyScore">'+streak+
-    (best?'Best · '+best+' moves':streak?'':'Unlimited moves')+'</div>':
+  const meter=daily()||mode==='puzzle'?'<div class="dailyScore">'+streak+
+    (best?'Best · '+best+(best===1?' move':' moves'):streak?'':'Unlimited moves')+'</div>':
     '<div class="meter" aria-hidden="true"></div>'
   app.innerHTML=back('Menu')+'<section class="game">'+logo()+'<div class="hud">'+one+two+square('pause','Pause','pause')+'</div>'+meter+
     '<div class="stage"><div id="incoming" aria-hidden="true"></div><div id="board" tabindex="0" role="application" aria-label="Game board"></div></div>'+
@@ -266,6 +268,16 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
   snapshot()
   sound('start')
 }
+function hearts(){
+  const left=game.rescues
+  const label=left+' of '+DAILY_RESCUES+' rescues left'
+  return '<span class="hearts" role="img" aria-label="'+label+'" title="'+label+'">'+
+    Array.from({length:DAILY_RESCUES},(_,i)=>
+      '<svg aria-hidden="true" viewBox="0 0 13 11" shape-rendering="crispEdges" class="'+(i<left?'full':'spent')+'">'+
+      '<path fill="currentColor" d="M2 0h3v1h1v1h1V1h1V0h3v1h1v1h1v3h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1Z"/>'+
+      '<path fill="#fff" d="M2 2h2v1H3v1H2z"/>'+
+      '<path fill="#06041a" opacity=".32" d="M1 5h11v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1Z"/></svg>').join('')+'</span>'
+}
 function renderHUD(){
   const target=$('#value'), meter=$('.meter')
   if(endurance()){
@@ -274,9 +286,11 @@ function renderHUD(){
     $('.controls').innerHTML='<div class="caption" id="clock"></div>'
     renderTime()
   } else {
-    target.textContent=pad(daily()?game.moves:remaining())
-    if(!daily())meter.innerHTML=puzzle().solution.map((m,i)=>'<i class="'+(i<remaining()?'':'empty')+'"></i>').join('')
-    const tools=canHint()?textBtn('undo','Undo','undo',!game.history.length)+textBtn('hint','Hint','hint'):''
+    const count=training()?puzzle().solution.length-game.history.length:game.moves
+    target.textContent=pad(count)
+    if(training())meter.innerHTML=puzzle().solution.map((m,i)=>'<i class="'+(i<count?'':'empty')+'"></i>').join('')
+    const tools=daily()?'<div class="rescues">Rescues'+hearts()+'</div>':
+      textBtn('undo','Undo','undo',!game.history.length)+textBtn('hint','Hint','hint')
     $('.controls').innerHTML=tools+textBtn('retry','Retry','retry')
   }
 }
@@ -604,10 +618,15 @@ function finishSegment(){
     elements.forEach((t,i)=>transition(t,poses[i],t.style.transform))
     setTimeout(()=>group.copies.forEach(t=>t.remove()),duration)
   }
-  doClears(generation)
+  doClears(generation,prev,point)
 }
-async function doClears(token){
+async function doClears(token,prev,point){
   const {steps,board}=resolve(game.board)
+  // Only a clear can strand a Daily board. Save the position before the
+  // entire chain, even if the player keeps dragging during the animation.
+  if(daily()&&game.rescues>0&&steps.length&&board.length){
+    game.rescue={board:prev,cursor:point,previous:game.rescue}
+  }
   const scoreLevel=game.level
   let chain=0
   busy=steps.length>0
@@ -670,8 +689,8 @@ async function doClears(token){
   }
   busy=false
   if(training())guide=solution()
-  if(endurance()||bigPuzzle())mergeBlocks()
-  if(checkLoss(steps.length>0))return
+  const merged=(endurance()||bigPuzzle())&&mergeBlocks()
+  if(checkLoss(steps.length>0||merged))return
   if(endurance()){
     // A wave that fills the board but immediately clears a line needs only the normal gap.
     if(game.waves>0&&!isFull(game.board)&&game.wait>0)game.wait=Math.min(game.wait,pace(game.index,game.level).gap)
@@ -687,45 +706,60 @@ async function doClears(token){
 }
 
 function losePuzzle(){
+  if(canRescue()){
+    // Reopening a stuck Daily must present the same choice at the same cost.
+    snapshot()
+    sound('warn')
+  }else{
+    if(daily()){
+      if(store.dailySave?.day===game.day)store.dailySave=null
+    }else store.puzzleSave=null
+    save()
+    sound('fail')
+  }
   game.over=true
-  if(daily()){
-    if(store.dailySave?.day===game.day)store.dailySave=null
-  }else store.puzzleSave=null
-  save()
-  sound('fail')
   showLoss()
 }
 
-// A reversible Daily slide cannot change solvability. After a clear or
-// restore, check in short slices. Abandon work on a new game or clear.
-function checkLoss(checkDaily){
-  if(game.mode==='puzzle'){
-    if(!canFinishPuzzle(game.index,game,remaining(),bigPuzzle()))losePuzzle()
-  }else if(daily()&&checkDaily){
-    const attempt=game, count=game.board.length*game.board[0].length
-    const search=dailyCheck(game.board)
-    function advance(){
-      if(game!==attempt||busy||game.over||count!==game.board.length*game.board[0].length)return
-      const end=performance.now()+3
-      do{
-        const result=search.next()
-        if(result.done){
-          if(!result.value)losePuzzle()
-          return
-        }
-      }while(performance.now()<end)
-      requestAnimationFrame(advance)
-    }
-    advance()
+function* puzzleOutcome(board,blocks,rescue){
+  if(yield* canClear(board,blocks))return {solvable:true}
+  // Consecutive clears can outrun the background check. In that case
+  // skip any already stranded position when locating the fatal slide.
+  while(rescue?.previous&&!(yield* canClear(rescue.board)))rescue=rescue.previous
+  return {solvable:false,rescue}
+}
+
+// A slide is reversible unless it clears lines or forms a new linked block.
+// Check after either event, restore or undo. Ignore superseded searches.
+let checkId=0
+function checkLoss(changed){
+  if(!changed||training()||endurance())return false
+  const id=++checkId,attempt=game
+  if(!daily()&&knownDistance(game.index,game,bigPuzzle())!==undefined)return false
+  const search=puzzleOutcome(game.board,bigPuzzle()?game.blocks:undefined,game.rescue)
+  function advance(){
+    if(game!==attempt||busy||game.over||id!==checkId)return
+    const end=performance.now()+3
+    do{
+      const result=search.next()
+      if(result.done){
+        if(daily())game.rescue=result.value.rescue
+        if(!result.value.solvable)losePuzzle()
+        return
+      }
+    }while(performance.now()<end)
+    requestAnimationFrame(advance)
   }
+  advance()
   return game.over
 }
 
 function mergeBlocks(){
   const blocks=currentBlocks()
-  if(blocks.length===game.blocks.length)return
+  if(blocks.length===game.blocks.length)return false
   game.blocks=blocks
   layout()
+  return true
 }
 
 function solution(){
@@ -733,13 +767,19 @@ function solution(){
   const p=puzzle()
   const step=p.large?blockMove:({board},move)=>resolve(shift(board,move))
   let state={board:p.board,blocks:p.large?squares(p.board):[]}
-  for(let i=0;i<game.history.length;i++)state=step(state,p.solution[i])
-  if(same(state.board,game.board)&&(!p.large||same(state.blocks,game.blocks)))
-    return p.solution[game.history.length]
+  // Match the position, even after a detour longer than the original path.
+  for(const move of p.solution){
+    if(same(state.board,game.board)&&(!p.large||same(state.blocks,game.blocks)))return move
+    state=step(state,move)
+  }
+  let best, distance=Infinity
   for(const m of moves(game.board)){
     const next=step(game,m)
-    if(next&&canFinishPuzzle(game.index,next,remaining()-1,p.large))return m
+    if(!next)continue
+    const n=knownDistance(game.index,next,p.large)
+    if(n!==undefined&&n<distance){best=m;distance=n}
   }
+  return best
   return null
 }
 function hint(){
@@ -748,23 +788,39 @@ function hint(){
   if(!m){dialog('rewind');return}
   guide=m;selection=startPoint(game.board,m);tapped=null;highlight();instructions()
 }
-function undo(){
-  if(!canHint()||!game.history.length)return
-  if(overlay==='lost'){
-    dismiss()
-    $('.game').classList.remove('lost')
-    $('.hud .square').outerHTML=square('pause','Pause','pause')
-  }
+function leaveLoss(){
+  dismiss()
+  $('.game').classList.remove('lost')
+  $('.hud .square').outerHTML=square('pause','Pause','pause')
   game.over=false
-  const previous=game.history.pop()
-  if(bigPuzzle()){
-    game.board=previous.board
-    game.blocks=previous.blocks
-  }else game.board=previous
-  game.moves--
-  guide=training()?solution():null;tapped=null;selection=game.points.pop()||startPoint(game.board,guide)
+}
+function useRescue(){
+  if(overlay!=='lost'||!canRescue())return
+  leaveLoss()
+  game.board=game.rescue.board
+  selection=game.rescue.cursor
+  game.rescue=null
+  game.rescues--
+  // Preserve the moves total, including the slide that caused the loss.
+  renderHUD();layout();snapshot()
+  instructions('Board restored. The move still counts.')
+}
+function undo(rewind=false){
+  if(!canHint()||!game.history.length)return
+  if(overlay==='lost')leaveLoss()
+  // A hint rewind can now cover a long detour. Redraw and save just once.
+  do{
+    const previous=game.history.pop()
+    if(bigPuzzle()){
+      game.board=previous.board
+      game.blocks=previous.blocks
+    }else game.board=previous
+    game.moves--
+    selection=game.points.pop()
+  }while(rewind&&game.history.length&&!solution())
+  guide=training()?solution():null;tapped=null;selection??=startPoint(game.board,guide)
   renderHUD();layout();instructions()
-  if(!checkLoss(false))snapshot()
+  if(!checkLoss(true))snapshot()
 }
 function won(){
   game.over=true
@@ -868,7 +924,7 @@ function stopInput(which){
   overlay=which;drag=null;held=false;segment=null;pending=[];tapped=null
 }
 
-// Keep the final board and last slide animation visible. A background Daily
+// Keep the final board and last slide animation visible. A background puzzle
 // check can finish while paused or partway through a new, uncommitted drag.
 function showLoss(){
   if(overlay)dismiss()
@@ -877,11 +933,8 @@ function showLoss(){
   if(interrupted)layout()
   else{highlight();describeBoard($('#board'),game.board)}
   const normal=game.mode==='puzzle'
-  const out=normal&&remaining()===0
   let reason
   if(endurance())reason='The board was full when the next wave started.'
-  else if(out)reason='You used the last move with tiles still on the board.'
-  else if(normal)reason='You can’t clear this board in the moves left.'
   else{
     const singles=markUnmatched()
     reason=singles===1?'The marked tile has no match left.':
@@ -889,8 +942,11 @@ function showLoss(){
   }
   $('.game').classList.add('lost')
   $('.hud .square').outerHTML=normal?square('puzzles','Puzzle list','grid'):square('home','Main menu','home')
-  $('.instructions').innerHTML='<strong>'+(out?'Out of moves':'Game over')+'</strong><span>'+reason+'</span>'
-  $('.controls').innerHTML=button('retry','Try again','pink','retry')+
+  const heading=canRescue()?'Stuck! '+hearts():'Game over'
+  $('.instructions').innerHTML='<strong>'+heading+'</strong><span>'+reason+'</span>'
+  $('.controls').innerHTML=canRescue()?
+    button('rescue','Use rescue','pink','undo')+button('retry','Try again','blue','retry'):
+    button('retry','Try again','pink','retry')+
     (endurance()?button('scores','High scores','gold','trophy'):
       normal&&game.history.length?button('undo','Undo','blue','undo'):'')
   $('.controls .bar').focus({preventScroll:true})
@@ -912,8 +968,8 @@ function dialog(which,newIndex){
       desc='Earn 10 points per dot, times level and chain. Clear the board for 500 extra. A full board ends your run when the next wave starts.'
       buttons=resume+button('home','Save and exit','blue','home')+textBtn('endrun','End run')
     }else{
-      desc=daily()?'Clear the board in as few moves as possible. No timer or move limit.':
-        'Clear full lines of at least two tiles. A straight slide counts as one move. Turning starts another move.'
+      desc=daily()?'Take as many moves as you need. You get '+DAILY_RESCUES+' rescues per attempt. If you get stuck, spend a heart to reverse the move. It still counts.':
+        'Clear the board by matching full rows or columns. Take as many moves as you need.'
       buttons=resume+button('retry','Restart','gold','retry')+(daily()?home:list+textBtn('home','Main menu'))
     }
     if(!persistent&&!training())desc+=' Progress is only available in this tab.'
@@ -941,7 +997,7 @@ function dialog(which,newIndex){
     buttons=(game.index===2?button('end-0','Endurance','pink','clock')+button('puzzles','Puzzles','blue','puzzle'):button('next','Continue','pink','play'))+textBtn('home','Main menu')
   }else if(which==='rewind'){
     ic='hint';heading='Rewind for hint?'
-    desc='This move led away from the hint path. Go back to the last step with a hint?'
+    desc='No hint is available for this position. Go back to the last step with a hint?'
     buttons=button('rewind','Rewind','blue','undo')+textBtn('continue','Cancel')
   }else if(which==='replace'){
     ic='clock';heading='Saved run'
@@ -1074,9 +1130,10 @@ function action(id){
     case 'hint':hint();break
     case 'rewind':
       dismiss()
-      while(game.history.length&&!solution())undo()
+      undo(true)
       hint();break
     case 'undo':if(canHint())undo();break
+    case 'rescue':useRescue();break
     case 'retry':run(game.mode,game.index,1,0,null,game.day);break
   }
 }
@@ -1158,7 +1215,7 @@ document.addEventListener('keyup',e=>{
 window.addEventListener('blur',()=>{releaseBoost();releaseKey()})
 
 addEventListener('resize',()=>{
-  if(overlay==='lost'){layout();if(daily())markUnmatched()}
+  if(overlay==='lost'){layout();if(!endurance())markUnmatched()}
   else if(game&&!busy&&!game.over)cancelDrag()
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&game&&!overlay)pause()})

@@ -197,6 +197,13 @@ body[data-screen="game"]{--size:min(92vw,62dvh,606px)}
 .textbutton{gap:9px;font-size:clamp(14px,min(2.25dvh,4.1vw),19px);height:clamp(40px,5.4dvh,49px);padding:0 15px}
 .textbutton .icon{font-size:.98em}
 .controls .textbutton{flex:1;padding:0 2px}
+.rescues{flex:1;display:flex;align-items:center;justify-content:center;gap:.65em;color:#e3e6ff;font:clamp(13px,min(2.2dvh,4vw),19px)/1 var(--px);letter-spacing:.5px;text-transform:uppercase}
+.hearts{display:inline-flex;align-items:center;gap:.25em;vertical-align:middle;filter:drop-shadow(0 2px #070416)}
+.hearts svg{width:1.15em;height:auto;color:#ff3587}
+.hearts .spent{color:#525874}
+.hearts .spent path:nth-child(2){opacity:.15}
+.lost .instructions strong:has(.hearts){display:flex;align-items:center;gap:.6em}
+.lost .hearts{font-size:.87em}
 .instructions{width:100%;display:grid;place-items:center;min-height:2.6em;font-size:clamp(15px,2.1dvh,18px);text-align:center;line-height:1.32;color:#d0d5ed;text-wrap:pretty}
 .instructions b{font-weight:600;color:#fff}
 #app:has(.game.lost) .back{display:none}
@@ -248,6 +255,7 @@ body[data-screen="game"]{--size:min(92vw,62dvh,606px)}
   .controls{grid-row:3;gap:5px}
   .controls .textbutton{font-size:12px;letter-spacing:0;gap:5px}
   .controls .textbutton .icon{display:none}
+  .rescues{flex-direction:column;gap:5px;font-size:12px}
   .lost .controls{grid-row:4;align-self:start}
   .lost .instructions{grid-row:3;grid-column:2;align-self:center}
   .lost .controls .bar{font-size:12px;letter-spacing:0}
