@@ -1,4 +1,4 @@
-import {moves,shift,resolve} from './engine.js?v=1.1.0'
+import {moves,shift,resolve} from './engine.js?v=1.1.1'
 
 // A puzzle cannot lose a lone tile, even as part of a crossing or a chain.
 // Check whether the colors can be spent on lines of the shrinking rectangle.

@@ -1,11 +1,11 @@
 import {icon,logo,names,pips,atmos,scenery} from './art.js'
-import {puzzles} from './puzzles.js?v=1.1.0'
-import {dayKey,dayLabel,dailyPuzzle,dailyStreak,recordDaily} from './daily.js?v=1.1.0'
+import {puzzles} from './puzzles.js?v=1.1.1'
+import {dayKey,dayLabel,dailyPuzzle,dailyStreak,recordDaily} from './daily.js?v=1.1.1'
 import {wrap,shift,resolve,moves,blockMove,enduranceBlocks,BIG_LEVEL,difficulties,makeBoard,squares,atSquare,cursorStep,
-  bandFor,snap,slideBand,afterClear,LIMIT,pace,spawn,refill,lineScore,CLEAR_BONUS,LEVEL_SECONDS,
-  approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=1.1.0'
-import {dailyCheck} from './finish.js?v=1.1.0'
-import {canFinishPuzzle} from './routes.js?v=1.1.0'
+  bandFor,snap,slideBand,afterClear,LIMIT,pace,spawn,refill,lineScore,CLEAR_BONUS,LEVEL_SECONDS,OPENING_DELAY,
+  approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=1.1.1'
+import {dailyCheck} from './finish.js?v=1.1.1'
+import {canFinishPuzzle} from './routes.js?v=1.1.1'
 import {beginPath,trace,nearest} from './controls.js'
 import {unlock,sound,audioSettings} from './sound.js'
 
@@ -223,6 +223,7 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
       game.levelElapsed=(game.waves%3)*LEVEL_SECONDS/3
       if(game.wait>0)game.wave=null
     }
+    if(!restore)game.wait=OPENING_DELAY
     game.wait??=isFull(game.board)?pace(index,game.level).grace:0
     game.travel??=0
     if(game.wave)game.wave=lockWave(game.board,game.wave)
@@ -663,7 +664,7 @@ async function doClears(token){
   if(checkLoss(steps.length>0))return
   if(endurance()){
     // A wave that fills the board but immediately clears a line needs only the normal gap.
-    if(!isFull(game.board)&&game.wait>0)game.wait=Math.min(game.wait,pace(game.index,game.level).gap)
+    if(game.waves>0&&!isFull(game.board)&&game.wait>0)game.wait=Math.min(game.wait,pace(game.index,game.level).gap)
     renderTime()
   }
   if(steps.length){

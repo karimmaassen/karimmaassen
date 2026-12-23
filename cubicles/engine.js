@@ -51,10 +51,10 @@ export function bestMove(board) {
 }
 export const LIMIT=8
 export const difficulties=[
-  {name:'Beginner', size:2, colors:3, speed:.62, gap:5,   minFlight:3.3},
-  {name:'Normal',   size:3, colors:4, speed:.71, gap:4,   minFlight:2.9},
-  {name:'Hard',     size:4, colors:5, speed:.81, gap:3.5, minFlight:2.5},
-  {name:'Expert',   size:5, colors:5, speed:.93, gap:3,   minFlight:2.1},
+  {name:'Beginner', size:2, colors:3, speed:.62, gap:4,   minFlight:3.3},
+  {name:'Normal',   size:3, colors:4, speed:.71, gap:3,   minFlight:2.9},
+  {name:'Hard',     size:4, colors:5, speed:.81, gap:2.5, minFlight:2.5},
+  {name:'Expert',   size:5, colors:5, speed:.93, gap:2,   minFlight:2.1},
 ]
 export const colorsFor=(d,l)=>Math.min(5,difficulties[d].colors+Math.floor((l-1)/2))
 const random=n=>Math.floor(Math.random()*n)
@@ -207,6 +207,7 @@ export function dock(board,wave,reserve=null){
   }
   return b
 }
+export const OPENING_DELAY=5
 export const LEVEL_SECONDS=30
 export const FAST_FORWARD=12
 export const CLEAR_BONUS=500
@@ -250,11 +251,12 @@ export function tick(g,seconds,fast=false,resolving=false){
   const elapsed=(g.levelElapsed||0)+seconds
   g.level+=Math.floor(elapsed/LEVEL_SECONDS)
   g.levelElapsed=elapsed%LEVEL_SECONDS
-  if(!resolving){
+  // The opening delay also runs during early line clears. Launch once settled.
+  if(!resolving||(g.waves===0&&!g.wave&&g.wait>0)){
     const scaled=seconds*(fast&&!isFull(g.board)?FAST_FORWARD:1)
     const pause=Math.min(g.wait,scaled)
     g.wait-=pause
-    g.travel+=(scaled-pause)*flight(g).speed
+    if(!resolving)g.travel+=(scaled-pause)*flight(g).speed
   }
   return clockState(g)
 }
