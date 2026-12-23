@@ -51,10 +51,10 @@ export function bestMove(board) {
 }
 export const LIMIT=8
 export const difficulties=[
-  {name:'Beginner', size:2, colors:3, speed:.80, grace:3.3},
-  {name:'Normal',   size:3, colors:4, speed:.92, grace:2.9},
-  {name:'Hard',     size:4, colors:5, speed:1.04, grace:2.5},
-  {name:'Expert',   size:5, colors:5, speed:1.18, grace:2.1},
+  {name:'Beginner', size:2, colors:3, speed:.62, gap:5,   minFlight:3.3},
+  {name:'Normal',   size:3, colors:4, speed:.71, gap:4,   minFlight:2.9},
+  {name:'Hard',     size:4, colors:5, speed:.81, gap:3.5, minFlight:2.5},
+  {name:'Expert',   size:5, colors:5, speed:.93, gap:3,   minFlight:2.1},
 ]
 export const colorsFor=(d,l)=>Math.min(5,difficulties[d].colors+Math.floor((l-1)/2))
 const random=n=>Math.floor(Math.random()*n)
@@ -224,16 +224,18 @@ export const isFull=b=>b.length===LIMIT&&b[0].length===LIMIT
 export const distanceFor=b=>LIMIT-Math.min(b.length,b[0].length)
 export function pace(d,level){
   const spec=difficulties[d], exponent=Math.max(0,level-1)
-  const grace=Math.max(1.05,spec.grace*.95**exponent)
-  return {speed:Math.min(2.5,spec.speed*1.10**exponent),gap:grace/2,grace}
+  const scale=.95**exponent
+  const gap=Math.max(.525,spec.gap*scale)
+  return {speed:Math.min(2.5,spec.speed*1.10**exponent),gap,grace:2*gap,
+    minFlight:Math.max(1.05,spec.minFlight*scale)}
 }
-// Shorter gaps give an earlier preview. Preserve reaction time close to the rim.
+// Keep travel time separate from the pause between waves and the full-board deadline.
 function flight(g){
-  const {speed,grace}=pace(g.index,g.level)
+  const {speed,minFlight}=pace(g.index,g.level)
   const distance=g.wave?.width!=null
     ? LIMIT-Math.min(g.wave.width,g.wave.height)
     : distanceFor(g.board)
-  return {distance,speed:Math.min(speed,distance/grace)}
+  return {distance,speed:Math.min(speed,distance/minFlight)}
 }
 export function clockState(g){
   const {speed,distance}=flight(g)

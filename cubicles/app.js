@@ -1,14 +1,17 @@
 import {icon,logo,names,pips,atmos,scenery} from './art.js'
-import {puzzles} from './puzzles.js?v=30'
-import {dayKey,dayLabel,dailyPuzzle,dailyStreak,recordDaily} from './daily.js?v=30'
+import {puzzles} from './puzzles.js?v=1.1.0'
+import {dayKey,dayLabel,dailyPuzzle,dailyStreak,recordDaily} from './daily.js?v=1.1.0'
 import {wrap,shift,resolve,moves,blockMove,enduranceBlocks,BIG_LEVEL,difficulties,makeBoard,squares,atSquare,cursorStep,
   bandFor,snap,slideBand,afterClear,LIMIT,pace,spawn,refill,lineScore,CLEAR_BONUS,LEVEL_SECONDS,
-  approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=30'
+  approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=1.1.0'
+import {dailyCheck} from './finish.js?v=1.1.0'
+import {canFinishPuzzle} from './routes.js?v=1.1.0'
 import {beginPath,trace,nearest} from './controls.js'
 import {unlock,sound,audioSettings} from './sound.js'
 
 const $=q=>document.querySelector(q)
 const app=$('#app')
+const version=new URL(import.meta.url).searchParams.get('v')
 const storageKey='cubicles.v1'
 const initial={sound:true,music:false,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,records:[[],[],[],[]],solved:{},saved:null}
 let store=initial, persistent=true
@@ -136,7 +139,7 @@ function menu(name='home'){
         button('settings','Settings','coal','gear')+
         button('scores','High scores','coal','trophy'))
       body=logo()+'<div class="choices">'+modes+options+'</div>'+
-        '<div class="credit">A GAME BY <strong>KARIM MAASSEN</strong>'+coffeeLink()+'</div>'
+        '<div class="credit">A GAME BY <strong>KARIM MAASSEN</strong><span class="version"></span>'+coffeeLink()+'</div>'
       break
     }
     case 'endurance':
@@ -165,6 +168,7 @@ function menu(name='home'){
     }
   }
   app.innerHTML=(name==='home'?'':back())+'<section class="page '+cls+'">'+body+'</section>'
+  if(name==='home')$('.version').textContent='v'+version
 }
 // Refresh a menu left open across midnight. A running daily keeps its own date.
 function refreshDay(){
@@ -204,7 +208,12 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
     if(daily())game.day=day||dayKey()
     game.board=endurance()?makeBoard(index,level):puzzle().board
   }
-  if(daily())game.moves=game.history.length
+  if(daily()){
+    // Migrate old attempts without retaining any undo states.
+    game.moves=Math.max(game.moves||0,game.history.length)
+    game.history=[]
+    game.points=[]
+  }
   game.points??=game.history.map(()=>null)
   game.blocks=currentBlocks()
   if(endurance()){
@@ -251,6 +260,7 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
   selection=game.cursor||startPoint(game.board,guide)
   layout(true)
   instructions()
+  if(restore&&checkLoss(true))return
   snapshot()
   sound('start')
 }
@@ -264,7 +274,8 @@ function renderHUD(){
   } else {
     target.textContent=pad(daily()?game.moves:remaining())
     if(!daily())meter.innerHTML=puzzle().solution.map((m,i)=>'<i class="'+(i<remaining()?'':'empty')+'"></i>').join('')
-    $('.controls').innerHTML=textBtn('undo','Undo','undo',!game.history.length)+(canHint()?textBtn('hint','Hint','hint'):'')+textBtn('retry','Retry','retry')
+    const tools=canHint()?textBtn('undo','Undo','undo',!game.history.length)+textBtn('hint','Hint','hint'):''
+    $('.controls').innerHTML=tools+textBtn('retry','Retry','retry')
   }
 }
 function renderTime(){
@@ -283,8 +294,6 @@ function instructions(custom){
   const area=$('.instructions')
   if(!area)return
   let msg=custom
-  if(!msg&&daily()&&game.board.length===1&&game.board[0].length===1)
-    msg='One tile left. Undo a move or retry to clear the whole board.'
   if(!msg&&guide){
     const horizontal=guide.axis==='x', dir=horizontal?(guide.by>0?'right':'left'):(guide.by>0?'down':'up')
     const n=Math.abs(guide.by)
@@ -558,8 +567,10 @@ function finishSegment(){
   }
   if(endurance())game.moves++
   else if(!same(prev,shifted.board)||!same(game.blocks,shifted.blocks)){
-    game.history.push(bigPuzzle()?{board:prev,blocks:game.blocks}:prev)
-    game.points.push({...point})
+    if(!daily()){
+      game.history.push(bigPuzzle()?{board:prev,blocks:game.blocks}:prev)
+      game.points.push({...point})
+    }
     game.moves++
   }
   selection=shifted.point
@@ -647,9 +658,9 @@ async function doClears(token){
     }
   }
   busy=false
-  if(!endurance()&&!daily()&&!remaining()){sound('fail');dialog('lost');return}
   if(training())guide=solution()
   if(endurance()||bigPuzzle())mergeBlocks()
+  if(checkLoss(steps.length>0))return
   if(endurance()){
     // A wave that fills the board but immediately clears a line needs only the normal gap.
     if(!isFull(game.board)&&game.wait>0)game.wait=Math.min(game.wait,pace(game.index,game.level).gap)
@@ -662,6 +673,41 @@ async function doClears(token){
   instructions();snapshot()
   if(deferredPause||document.hidden)pause()
   else if(steps.length)replay()
+}
+
+function losePuzzle(){
+  game.over=true
+  if(daily()){
+    if(store.dailySave?.day===game.day)store.dailySave=null
+  }else store.puzzleSave=null
+  save()
+  sound('fail')
+  dialog('lost')
+}
+
+// A reversible Daily slide cannot change solvability. After a clear or
+// restore, check in short slices. Abandon work on a new game or clear.
+function checkLoss(checkDaily){
+  if(game.mode==='puzzle'){
+    if(!canFinishPuzzle(game.index,game,remaining(),bigPuzzle()))losePuzzle()
+  }else if(daily()&&checkDaily){
+    const attempt=game, count=game.board.length*game.board[0].length
+    const search=dailyCheck(game.board)
+    function advance(){
+      if(game!==attempt||busy||game.over||count!==game.board.length*game.board[0].length)return
+      const end=performance.now()+3
+      do{
+        const result=search.next()
+        if(result.done){
+          if(!result.value)losePuzzle()
+          return
+        }
+      }while(performance.now()<end)
+      requestAnimationFrame(advance)
+    }
+    advance()
+  }
+  return game.over
 }
 
 function mergeBlocks(){
@@ -680,7 +726,8 @@ function solution(){
   if(same(state.board,game.board)&&(!p.large||same(state.blocks,game.blocks)))
     return p.solution[game.history.length]
   for(const m of moves(game.board)){
-    if(step(game,m)?.board.length===0)return m
+    const next=step(game,m)
+    if(next&&canFinishPuzzle(game.index,next,remaining()-1,p.large))return m
   }
   return null
 }
@@ -691,7 +738,8 @@ function hint(){
   guide=m;selection=startPoint(game.board,m);tapped=null;highlight();instructions()
 }
 function undo(){
-  if(!game.history.length)return
+  if(!canHint()||!game.history.length)return
+  game.over=false
   const previous=game.history.pop()
   if(bigPuzzle()){
     game.board=previous.board
@@ -699,7 +747,8 @@ function undo(){
   }else game.board=previous
   game.moves--
   guide=training()?solution():null;tapped=null;selection=game.points.pop()||startPoint(game.board,guide)
-  renderHUD();layout();instructions();snapshot()
+  renderHUD();layout();instructions()
+  if(!checkLoss(false))snapshot()
 }
 function won(){
   game.over=true
@@ -835,13 +884,20 @@ function dialog(which,newIndex){
     buttons=(game.index===2?button('end-0','Endurance','pink','clock')+button('puzzles','Puzzles','blue','puzzle'):button('next','Continue','pink','play'))+textBtn('home','Main menu')
   }else if(which==='lost'){
     ic='clock'
-    heading=endurance()?'Game over':'Out of moves'
+    heading=game.mode==='puzzle'&&remaining()===0?'Out of moves':'Game over'
     if(endurance()){
       desc='Level '+game.level+' · Score '+number(game.score)
       buttons=retry+button('scores','High scores','gold','trophy')+textBtn('home','Main menu')
+    }else if(daily()){
+      const tiles=game.board.flat()
+      desc=tiles.some(c=>tiles.indexOf(c)===tiles.lastIndexOf(c))?
+        'A tile has no match left. It needs another tile of the same color.':
+        'No combination of moves can clear the remaining tiles.'
+      buttons=retry+home
     }else{
-      desc='Undo your last move or take another shot at puzzle '+pad(puzzleNum)+'.'
-      buttons=retry+button('undo','Undo move','blue','undo')+textBtn('puzzles','Puzzle list')
+      desc=remaining()>0?'You can’t clear this board in the moves left.':
+        'Undo your last move or take another shot at puzzle '+pad(puzzleNum)+'.'
+      buttons=retry+(game.history.length?button('undo','Undo move','blue','undo'):'')+textBtn('puzzles','Puzzle list')
     }
   }else if(which==='rewind'){
     ic='hint';heading='Rewind for hint?'
@@ -980,7 +1036,7 @@ function action(id){
       dismiss()
       while(game.history.length&&!solution())undo()
       hint();break
-    case 'undo':if(overlay)dismiss();undo();break
+    case 'undo':if(canHint()){if(overlay)dismiss();undo()}break
     case 'retry':run(game.mode,game.index,1,0,null,game.day);break
   }
 }
@@ -1029,7 +1085,7 @@ document.addEventListener('keydown',e=>{
     return
   }
   if(!busy&&!held){
-    if(!endurance()&&k==='z'&&game.history.length){action('undo');return}
+    if(canHint()&&k==='z'&&game.history.length){action('undo');return}
     if(canHint()&&k==='h'){action('hint');return}
   }
   if(/^[1-7]$/.test(k)){

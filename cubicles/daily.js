@@ -1,4 +1,4 @@
-import {shift,findLines,moves} from './engine.js?v=30'
+import {shift,findLines,moves} from './engine.js?v=1.1.0'
 
 // A calendar date, independent of the player's locale and daylight saving time.
 const calendar=new Intl.DateTimeFormat('en-US',{
