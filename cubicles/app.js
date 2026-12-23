@@ -96,7 +96,7 @@ function streakLabel(day){
   </svg>${count}-day streak</span>`
 }
 function coffeeLink(){
-  return `<a class="coffee" href="https://buymeacoffee.com/karimmaassen" target="_blank" rel="noopener noreferrer">
+  return `<a class="coffee" href="https://ko-fi.com/karimmaassen" target="_blank" rel="noopener noreferrer">
     <svg aria-hidden="true" viewBox="0 0 18 16" shape-rendering="crispEdges">
       <path fill="#c6d6ff" d="M4 0h1v2H4v2H3V2h1zM8 0h1v2H8v2H7V2h1zM12 0h1v2h-1v2h-1V2h1z"/>
       <path fill="#fff3cd" d="M1 5h13v1h3v1h1v4h-1v1h-4v1h-2v1H4v-1H2v-2H1zm13 3v2h2V8z" fill-rule="evenodd"/>
