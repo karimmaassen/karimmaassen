@@ -1,0 +1,115 @@
+:root {
+  --paper:#f6f5ef;
+  --ink:#10100e;
+  --red:#ff410e;
+  --gutter:clamp(1rem,3.15vw,5rem);
+  --line:1.5px solid var(--ink);
+  color-scheme:light;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  scroll-padding-top:1.2rem;
+}
+:root.dark {--paper:#171715;--ink:#f6f5ef;--red:#ff572b;color-scheme:dark}
+* {box-sizing:border-box}
+body,h1,h2,h3,p {margin:0}
+body {padding:0 var(--gutter);margin:auto;max-width:164rem}
+a,button {color:inherit;text-underline-offset:.14em;text-decoration-thickness:.07em}
+button,summary {cursor:pointer}
+a:hover {text-decoration-color:var(--red)}
+::selection {color:#000;background:#ff7144}
+:focus-visible {outline:3px solid var(--red);outline-offset:4px}
+.sr,.skip:not(:focus) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip:focus {display:inline-block;margin:1rem 0}
+.mono {font:500 clamp(.875rem,1.08vw,1.3rem)/1.2 "SFMono-Regular",Consolas,"Liberation Mono",monospace;text-transform:uppercase;letter-spacing:-.03em}
+.mast {display:flex;align-items:center;min-height:clamp(4.5rem,5.9vw,7.8rem);border-bottom:var(--line)}
+.brand {width:clamp(3.35rem,4.35vw,6.6rem)}
+.brand img {display:block;width:100%;height:auto}
+.dark .brand img {filter:invert(1)}
+.location {display:flex;align-items:center;gap:.8em;margin-left:clamp(3rem,12.6vw,22rem)}
+.clock {width:1.35em;height:auto}
+.clock path {transform-origin:center}
+.mast nav {margin-left:auto;display:flex;gap:clamp(1.7rem,3.1vw,5rem)}
+.mast nav a {text-decoration:none;font-size:clamp(1.06rem,1.38vw,2rem);font-weight:600;letter-spacing:-.045em;padding:.6em 0}
+.mast nav a:hover {text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:.12em}
+.theme {border:0;background:none;padding:0;min-height:44px;min-width:44px;margin-left:clamp(1.4rem,3vw,4rem);margin-right:-.5rem}
+.theme svg {width:clamp(1.625rem,1.9vw,3rem);display:block;margin:auto;transition:transform .25s}
+.theme:hover svg {transform:rotate(45deg)}
+.dark .theme svg {transform:rotate(180deg)}
+h1 {display:grid;grid-template-columns:minmax(0,484fr) minmax(0,752fr);column-gap:2.6%}
+.first,.last {display:block;width:100%;height:auto}
+h1 {margin:clamp(1.4rem,2.4vw,4rem) 0 clamp(1.18rem,2.05vw,3.5rem)}
+.print {display:block;width:100%;object-fit:cover;height:auto;aspect-ratio:3/1}
+.intro {display:grid;grid-template-columns:54% 46%;padding:clamp(2rem,3vw,5rem) 0 clamp(4rem,7.5vw,12rem)}
+.role {display:flex;align-items:flex-start;gap:1.7vw;font-size:clamp(2rem,4.02vw,6.5rem);font-weight:600;letter-spacing:-.065em;line-height:.98}
+.star {width:.94em;margin-top:.035em;color:var(--red);flex:none}
+.lead {font-size:clamp(1.25rem,1.94vw,3.2rem);letter-spacing:-.038em;line-height:1.19;max-width:35ch;text-wrap:pretty}
+.lead a {text-decoration-color:var(--red);text-decoration-thickness:.1em}
+.lead a:hover {text-decoration-color:currentColor}
+.chapter {border-top:var(--line);display:grid;grid-template-columns:27% 73%;padding-bottom:clamp(4rem,7vw,10rem)}
+.chapter h2 {padding-top:2.4vw}
+details,.reading {border-bottom:1px solid}
+summary {display:grid;grid-template-columns:1fr auto auto;gap:3vw;align-items:center;list-style:none;padding:1.6vw 0}
+summary::-webkit-details-marker {display:none}
+.project {font-size:clamp(3rem,6.4vw,10rem);font-weight:600;line-height:1;letter-spacing:-.075em}
+summary::after {content:"";width:clamp(1.6rem,2.8vw,4rem);aspect-ratio:1;background:linear-gradient(currentColor 0 0) center / 100% 10% no-repeat,linear-gradient(currentColor 0 0) center / 10% 100% no-repeat;transition:transform .2s}
+summary:hover::after,details[open] summary::after {color:var(--red)}
+details[open] summary::after {transform:rotate(45deg)}
+.story,.about {max-width:52ch;font-size:clamp(1.2rem,1.65vw,2.75rem);letter-spacing:-.025em;line-height:1.4;text-wrap:pretty}
+.story {padding:1em 0 2.4em}
+.about {padding-top:2.1vw}
+h3 {font-size:clamp(2rem,3.5vw,6rem);line-height:1.03;letter-spacing:-.06em;max-width:24ch}
+.story p,.about p {margin-top:1em}
+.reading {display:grid;grid-template-columns:27% auto;align-items:baseline;padding:2vw 0;font-size:clamp(1.4rem,2.3vw,4rem);letter-spacing:-.05em;line-height:1.1;text-decoration:none}
+.reading:hover span:last-child {text-decoration:underline;text-decoration-color:var(--red)}
+footer {padding:3vw var(--gutter);margin:0 calc(-1 * var(--gutter));background:var(--red);color:#10100e}
+footer p {font-size:clamp(4rem,16vw,24rem);font-weight:bold;letter-spacing:-.085em;line-height:1.25;margin-left:-.04em}
+.footline {display:flex;justify-content:space-between;align-items:center;border-top:1.5px solid;padding-top:1.5rem;gap:2rem;font-size:clamp(1rem,1.6vw,3rem);font-weight:500;letter-spacing:-.03em}
+footer :focus-visible {outline-color:currentColor}
+footer a:hover {text-decoration:none}
+@media (max-width:900px) {
+  .location {margin-left:5vw}
+  .lead {font-size:1.2rem}
+  .reading {grid-template-columns:1fr;gap:.5em}
+}
+@media (max-width:720px) {
+  .mast {min-height:4rem}
+  .mast nav {gap:4.2vw}
+  .mast nav a {font-size:1rem}
+  .brand {width:2.9rem}
+  .theme {margin-left:2vw;margin-right:-.65rem}
+  .theme svg {width:1.4rem}
+  .location {display:none}
+  .print {aspect-ratio:1.32;object-position:51% 50%}
+  h1 {display:block;margin:1rem 0}
+  .first {width:64.36%;margin-bottom:1%}
+  .intro,.chapter {grid-template-columns:1fr;gap:1.5rem}
+  .intro {padding:1.6rem 0 3.5rem}
+  .role {font-size:8.15vw;gap:3vw}
+  .lead {font-size:clamp(1.16rem,4.8vw,1.6rem);max-width:40ch}
+  .chapter {gap:1.6rem;padding-bottom:3.5rem}
+  .chapter h2 {padding-top:1.25rem}
+  summary {grid-template-columns:auto 1fr auto;padding:1rem 0;gap:1rem}
+  .kind {text-align:right;font-size:.8125rem}
+  .project {font-size:clamp(2.4rem,10vw,4rem)}
+  .reading,.story {padding:1.25rem 0}
+  .about {padding:0}
+  footer {padding-block:1.5rem 2rem}
+  footer p {font-size:20vw;margin:.2em 0 .3em -.04em}
+  .footline {gap:1.6rem;flex-wrap:wrap}
+}
+@media (max-width:380px) {
+ .mast nav {gap:.8rem}
+ .mast nav a {font-size:.94rem}
+ .brand {width:2.4rem}
+ summary {gap:.5rem}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html {scroll-behavior:smooth}
+  .star {transition:transform .5s}
+  .role:hover .star {transform:rotate(90deg)}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,summary::after {transition:none!important}
+}
