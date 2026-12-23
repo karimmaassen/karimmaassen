@@ -58,7 +58,10 @@ form.addEventListener("submit", async event => {
   const endpoint = new URL(form.action);
   endpoint.pathname = "/ajax" + endpoint.pathname;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const slow = setTimeout(() => {
+    statusLine.textContent = "Still sending. Please keep this page open. There’s no need to send again.";
+  }, 8000);
+  const timeout = setTimeout(() => controller.abort(), 90000);
   send.disabled = message.readOnly = email.readOnly = true;
   send.textContent = "Sending…";
   try {
@@ -78,6 +81,7 @@ form.addEventListener("submit", async event => {
     fallback.href = mailto + "?subject=Website%20enquiry&body=" + encodeURIComponent(body);
     fallback.hidden = false;
   } finally {
+    clearTimeout(slow);
     clearTimeout(timeout);
     send.disabled = message.readOnly = email.readOnly = false;
     send.textContent = "Send message";
