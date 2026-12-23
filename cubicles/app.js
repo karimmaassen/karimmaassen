@@ -332,6 +332,13 @@ function tileMarkup(c,x,y,extra='',n=1){
   return '<div class="tile '+names[c]+' '+extra+'" data-x="'+x+'" data-y="'+y+'" style="width:'+n*cell+'px;height:'+n*cell+'px;left:'+x*cell+'px;top:'+y*cell+'px"><div class="block">'+pips+'</div></div>'
 }
 let field=null
+function describeBoard(box,b){
+  const finished=overlay==='lost'
+  const info=finished?'Final board. ':'Arrows select. Hold Space and use arrows to slide. '
+  box.setAttribute('role',finished?'img':'application')
+  box.tabIndex=finished?-1:0
+  box.setAttribute('aria-label',b[0].length+' by '+b.length+' board. '+info+b.map(r=>r.map(c=>names[c]).join(' ')).join('. '))
+}
 function layout(enter=false,b=game.board){
   const box=$('#board'),area=$('.stage')
   if(!b.length){box.innerHTML='';box.style.width='0px';return}
@@ -340,7 +347,7 @@ function layout(enter=false,b=game.board){
   const dx=Math.floor((area.clientWidth-LIMIT*cell)/2)
   const dy=area.clientHeight-Math.floor((area.clientHeight-LIMIT*cell)/2)-h*cell
   Object.assign(box.style,{width:w*cell+'px',height:h*cell+'px',left:dx+'px',top:dy+'px',transform:'none'})
-  box.setAttribute('aria-label',w+' by '+h+' board. Arrows select. Hold Space and use arrows to slide. '+b.map(r=>r.map(c=>names[c]).join(' ')).join('. '))
+  describeBoard(box,b)
   box.innerHTML=b.map((row,y)=>row.map((c,x)=>tileMarkup(c,x,y)).join('')).join('')+
     game.blocks.map(({x,y,c})=>tileMarkup(c,x,y,'big',2)).join('')
   if(enter&&store.motion){
@@ -514,11 +521,13 @@ function movePointer(e){
   for(const sample of [...(e.getCoalescedEvents?.()||[]),e]){
     const update=trace(drag.path,sample.clientX,sample.clientY)
     if(update)command({kind:'pointer',...update})
+    if(!drag)break // A turn can spend the final move before the finger lifts.
   }
 }
 function up(e){
   if(!drag||drag.id!==e.pointerId)return
   movePointer(e)
+  if(!drag)return
   const d=drag;drag=null
   if(!d.path.axis&&!busy){
     const v=d.old
@@ -684,7 +693,7 @@ function losePuzzle(){
   }else store.puzzleSave=null
   save()
   sound('fail')
-  dialog('lost')
+  showLoss()
 }
 
 // A reversible Daily slide cannot change solvability. After a clear or
@@ -741,6 +750,11 @@ function hint(){
 }
 function undo(){
   if(!canHint()||!game.history.length)return
+  if(overlay==='lost'){
+    dismiss()
+    $('.game').classList.remove('lost')
+    $('.hud .square').outerHTML=square('pause','Pause','pause')
+  }
   game.over=false
   const previous=game.history.pop()
   if(bigPuzzle()){
@@ -787,7 +801,7 @@ async function arrive(){
   }
   if(isFull(game.board)){
     game.over=true;sound('fail')
-    addRecord(game);dialog('lost');return
+    addRecord(game);showLoss();return
   }
   const old=game.board
   const token=generation
@@ -840,14 +854,54 @@ function timer(t){
 }
 requestAnimationFrame(timer)
 
-function dialog(which,newIndex){
+function markUnmatched(){
+  const tiles=game.board.flat()
+  const singles=tiles.filter(c=>tiles.indexOf(c)===tiles.lastIndexOf(c))
+  for(const tile of $('#board').querySelectorAll('.tile')){
+    if(singles.includes(game.board[tile.dataset.y][tile.dataset.x]))tile.classList.add('unmatched')
+  }
+  return singles.length
+}
+
+function stopInput(which){
   releaseBoost()
   overlay=which;drag=null;held=false;segment=null;pending=[];tapped=null
+}
+
+// Keep the final board and last slide animation visible. A background Daily
+// check can finish while paused or partway through a new, uncommitted drag.
+function showLoss(){
+  if(overlay)dismiss()
+  const interrupted=!!segment
+  stopInput('lost')
+  if(interrupted)layout()
+  else{highlight();describeBoard($('#board'),game.board)}
+  const normal=game.mode==='puzzle'
+  const out=normal&&remaining()===0
+  let reason
+  if(endurance())reason='The board was full when the next wave started.'
+  else if(out)reason='You used the last move with tiles still on the board.'
+  else if(normal)reason='You can’t clear this board in the moves left.'
+  else{
+    const singles=markUnmatched()
+    reason=singles===1?'The marked tile has no match left.':
+      singles?'Each marked tile is the last of its color.':'No combination of moves can clear the board.'
+  }
+  $('.game').classList.add('lost')
+  $('.hud .square').outerHTML=normal?square('puzzles','Puzzle list','grid'):square('home','Main menu','home')
+  $('.instructions').innerHTML='<strong>'+(out?'Out of moves':'Game over')+'</strong><span>'+reason+'</span>'
+  $('.controls').innerHTML=button('retry','Try again','pink','retry')+
+    (endurance()?button('scores','High scores','gold','trophy'):
+      normal&&game.history.length?button('undo','Undo','blue','undo'):'')
+  $('.controls .bar').focus({preventScroll:true})
+}
+
+function dialog(which,newIndex){
+  stopInput(which)
   let heading='',desc='',buttons='',ic='pause'
   const home=button('home','Main menu','blue','home')
   const resume=button('continue','Resume','pink','play')
   const list=button('puzzles','Puzzle list','blue','grid')
-  const retry=button('retry','Try again','pink','retry')
   const puzzleNum=game?game.index+1:0
   if(which==='pause'){
     heading='Paused'
@@ -885,23 +939,6 @@ function dialog(which,newIndex){
       'A tile that slides off one side returns on the other. Try clearing the next board in two moves.',
       'A clear can set off another clear. Try Endurance to race the clock or solve a puzzle at your own pace.'][game.index]
     buttons=(game.index===2?button('end-0','Endurance','pink','clock')+button('puzzles','Puzzles','blue','puzzle'):button('next','Continue','pink','play'))+textBtn('home','Main menu')
-  }else if(which==='lost'){
-    ic='clock'
-    heading=game.mode==='puzzle'&&remaining()===0?'Out of moves':'Game over'
-    if(endurance()){
-      desc='Level '+game.level+' · Score '+number(game.score)
-      buttons=retry+button('scores','High scores','gold','trophy')+textBtn('home','Main menu')
-    }else if(daily()){
-      const tiles=game.board.flat()
-      desc=tiles.some(c=>tiles.indexOf(c)===tiles.lastIndexOf(c))?
-        'A tile has no match left. It needs another tile of the same color.':
-        'No combination of moves can clear the remaining tiles.'
-      buttons=retry+home
-    }else{
-      desc=remaining()>0?'You can’t clear this board in the moves left.':
-        'Undo your last move or take another shot at puzzle '+pad(puzzleNum)+'.'
-      buttons=retry+(game.history.length?button('undo','Undo move','blue','undo'):'')+textBtn('puzzles','Puzzle list')
-    }
   }else if(which==='rewind'){
     ic='hint';heading='Rewind for hint?'
     desc='This move led away from the hint path. Go back to the last step with a hint?'
@@ -918,7 +955,7 @@ function dialog(which,newIndex){
   $('.overlay')?.remove()
   for (const child of app.children)child.inert=true
   app.insertAdjacentHTML('beforeend','<section class="overlay"><div class="panel" role="dialog" aria-modal="true" aria-label="'+heading+'"><div class="heroIcon '+(ic==='pause'?'blueIcon':'')+'">'+icon(ic)+'</div>'+title(heading)+'<p class="description">'+desc+'</p>'+stack(buttons)+'</div></section>')
-  if(which==='lost'||which==='win'){
+  if(which==='win'){
     $('.panel .bar').focus({preventScroll:true})
   }
   announce(heading)
@@ -1039,7 +1076,7 @@ function action(id){
       dismiss()
       while(game.history.length&&!solution())undo()
       hint();break
-    case 'undo':if(canHint()){if(overlay)dismiss();undo()}break
+    case 'undo':if(canHint())undo();break
     case 'retry':run(game.mode,game.index,1,0,null,game.day);break
   }
 }
@@ -1060,14 +1097,18 @@ document.addEventListener('keydown',e=>{
   }
   if(k==='m'&&!e.repeat){action('sound');return}
   if(overlay||!game){
+    const lost=overlay==='lost'
+    if(lost&&k==='z'&&game.mode==='puzzle'&&!e.repeat){action('undo');return}
+    // Holding Space to slide should never activate the focused retry button.
+    if(lost&&(k===' '||e.repeat&&(k.startsWith('arrow')||k==='enter'))){e.preventDefault();return}
     if(k.startsWith('arrow')){
-      const all=[...document.querySelectorAll(overlay?'.panel button, .panel a[href]':'.page button, .page a[href]')]
+      const all=[...document.querySelectorAll(lost?'.controls button, .hud button':overlay?'.panel button, .panel a[href]':'.page button, .page a[href]')]
       const jump=screen==='puzzles'&&!overlay?6:1
       const pos=all.indexOf(document.activeElement)
       const delta={arrowup:-jump,arrowdown:jump,arrowleft:-1,arrowright:1}[k]
       if(all.length){e.preventDefault();all[pos<0?0:wrap(pos+delta,all.length)].focus()}
     }else if(k==='enter'&&!e.repeat&&!document.activeElement?.matches('button,a[href]')){
-      e.preventDefault();$(overlay?'.panel button':'.page button')?.click()
+      e.preventDefault();$(lost?'.controls button':overlay?'.panel button':'.page button')?.click()
     }
     return
   }
@@ -1116,7 +1157,10 @@ document.addEventListener('keyup',e=>{
 })
 window.addEventListener('blur',()=>{releaseBoost();releaseKey()})
 
-addEventListener('resize',()=>{if(game&&!busy&&!game.over)cancelDrag()})
+addEventListener('resize',()=>{
+  if(overlay==='lost'){layout();if(daily())markUnmatched()}
+  else if(game&&!busy&&!game.over)cancelDrag()
+})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&game&&!overlay)pause()})
 addEventListener('pagehide',snapshot)
 
