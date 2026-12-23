@@ -1,9 +1,9 @@
 import {icon,logo,names,pips,atmos,scenery} from './art.js'
-import {puzzles} from './puzzles.js'
-import {dayKey,dayLabel,dailyPuzzle} from './daily.js'
-import {wrap,shift,resolve,bestMove,difficulties,makeBoard,squares,atSquare,cursorStep,
+import {puzzles} from './puzzles.js?v=30'
+import {dayKey,dayLabel,dailyPuzzle,dailyStreak,recordDaily} from './daily.js?v=30'
+import {wrap,shift,resolve,moves,blockMove,enduranceBlocks,BIG_LEVEL,difficulties,makeBoard,squares,atSquare,cursorStep,
   bandFor,snap,slideBand,afterClear,LIMIT,pace,spawn,refill,lineScore,CLEAR_BONUS,LEVEL_SECONDS,
-  approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js'
+  approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=30'
 import {beginPath,trace,nearest} from './controls.js'
 import {unlock,sound,audioSettings} from './sound.js'
 
@@ -13,6 +13,25 @@ const storageKey='cubicles.v1'
 const initial={sound:true,music:false,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,records:[[],[],[],[]],solved:{},saved:null}
 let store=initial, persistent=true
 try{store={...initial,...JSON.parse(localStorage.getItem(storageKey))}}catch{}
+// Older versions kept just the most recent day's personal best.
+const results=store.dailyResults??={}
+if(store.dailyBest){
+  recordDaily(results,store.dailyBest.day,store.dailyBest.moves)
+  delete store.dailyBest
+}
+window.addEventListener('storage',e=>{
+  if(e.key!==storageKey||!e.newValue)return
+  const days=JSON.parse(e.newValue).dailyResults
+  if(!days)return
+  let changed=false
+  for(const [day,moves] of Object.entries(days)){
+    if(!results[day]||moves<results[day]){
+      recordDaily(results,day,moves)
+      changed=true
+    }
+  }
+  if(changed&&screen==='home')menu()
+})
 function save(){
   try{localStorage.setItem(storageKey,JSON.stringify(store))}catch{persistent=false}
 }
@@ -64,6 +83,15 @@ function resumeTarget(day){
   const byMode={end:store.saved,puzzle:store.puzzleSave,daily}
   return byMode[store.recent]||store.saved||store.puzzleSave||daily
 }
+function streakLabel(day){
+  const count=dailyStreak(results,day)
+  if(!count)return ''
+  return `<span class="streak"><svg aria-hidden="true" viewBox="0 0 14 16" shape-rendering="crispEdges">
+    <path fill="#ff6228" d="M5 0h2v1h2v2h1v3h1V4h1v2h1v2h1v5h-2v2h-2v1H4v-1H2v-2H0V8h1V6h2v2h1V5h2V2H5z"/>
+    <path fill="#ffb02b" d="M7 4h1v3h2v3h1V8h1v5h-2v2H4v-2H2v-3h2v1h1V8h2z"/>
+    <path fill="#fff69c" d="M7 9h1v2h2v3H9v2H5v-2H4v-2h2v-1h1z"/>
+  </svg>${count}-day streak</span>`
+}
 function coffeeLink(){
   return `<a class="coffee" href="https://buymeacoffee.com/karimmaassen" target="_blank" rel="noopener noreferrer">
     <svg aria-hidden="true" viewBox="0 0 18 16" shape-rendering="crispEdges">
@@ -90,17 +118,20 @@ function menu(name='home'){
   switch(name){
     case 'home':{
       cls='home'+(canResume?' saved':'')
-      const best=store.dailyBest?.day===menuDay?store.dailyBest.moves:0
+      const best=Number(results[menuDay])
+      const streak=streakLabel(menuDay)
       const progress=store.dailySave?.day===menuDay&&store.dailySave.moves>0
-      const detail=best?'Best: '+best+' moves':progress?'Continue':puzzleOfDay(menuDay).solution.length+' moves'
+      const detail=best?'Best: '+best+' moves':progress?'Continue':'Unlimited moves'
       const modes=stack((canResume?button('resume','Resume game','lime','play'):'')+
         button('endurance','Endurance','pink','clock')+
         '<p class="description">Survive the waves as they speed up.</p>'+
         button('puzzles','Puzzle challenge','blue','puzzle')+
-        '<p class="description">24 puzzles. Limited moves. No timer.</p>'+
+        '<p class="description">'+puzzles.length+' puzzles. Limited moves. No timer.</p>'+
         button('daily','Daily Cubicle','gold',best?'check':'star')+
-        '<div class="description">'+dayLabel(menuDay)+' · '+detail+
-        (best?'<button class="shareBest" data-do="share">'+icon('share')+'<span>Share best</span></button>':'<br>New at midnight in New York.')+'</div>')
+        '<div class="description dailyDetail"><div>'+dayLabel(menuDay)+' · '+detail+'</div>'+
+        '<div class="dailyLinks">'+streak+
+        (best?'<button class="shareBest" data-do="share">'+icon('share')+'<span>Share best</span></button>':
+          streak?'':'New at midnight in New York.')+'</div></div>')
       const options=stack(button('how','How to play','coal','help')+
         button('settings','Settings','coal','gear')+
         button('scores','High scores','coal','trophy'))
@@ -115,8 +146,9 @@ function menu(name='home'){
     case 'puzzles':{
       const first=puzzles.findIndex((p,i)=>!store.solved[i])
       body=logo()+title('Select puzzle')+'<div class="puzzles">'+puzzles.map((p,i)=>
-        '<button class="bar noIcon '+(store.solved[i]?'gold':i===first?'pink':'blue')+'" aria-label="Puzzle '+(i+1)+(store.solved[i]?', solved in '+store.solved[i]+' moves':'')+'" data-do="puzzle-'+i+'">'+(store.solved[i]?icon('check'):'')+pad(i+1)+'</button>').join('')+
-        '</div><div class="below caption">'+Object.keys(store.solved).length+' / '+puzzles.length+' solved</div>'
+        '<button class="bar noIcon '+(store.solved[i]?'gold':i===first?'pink':p.large?'lime':'blue')+'" aria-label="Puzzle '+(i+1)+(p.large?', big cubicles':'')+(store.solved[i]?', solved in '+store.solved[i]+' moves':'')+'" data-do="puzzle-'+i+'">'+(store.solved[i]?icon('check'):'')+pad(i+1)+'</button>').join('')+
+        '</div><div class="below caption">'+Object.keys(store.solved).length+' / '+puzzles.length+' solved</div>'+
+        '<div class="bigLabel">25–30 · 2×2 cubicles</div>'
       break
     }
     case 'settings':
@@ -147,6 +179,12 @@ const endurance=()=>game?.mode==='end'
 const training=()=>game?.mode==='lesson'
 const daily=()=>game?.mode==='daily'
 const puzzle=()=>daily()?puzzleOfDay(game.day):puzzles[game.index]
+const canHint=()=>training()||game?.mode==='puzzle'
+const bigPuzzle=()=>game?.mode==='puzzle'&&puzzle().large
+function currentBlocks(){
+  if(endurance())return enduranceBlocks(game.board,game.level,game.blocks)
+  return bigPuzzle()?squares(game.board,game.blocks):[]
+}
 const remaining=()=>puzzle().solution.length-game.history.length
 let keyDistance=1,cell=0, deferredPause=false, timerSecond=-1
 function snapshot(){
@@ -166,8 +204,9 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
     if(daily())game.day=day||dayKey()
     game.board=endurance()?makeBoard(index,level):puzzle().board
   }
+  if(daily())game.moves=game.history.length
   game.points??=game.history.map(()=>null)
-  game.blocks=endurance()?squares(game.board,game.blocks):[]
+  game.blocks=currentBlocks()
   if(endurance()){
     game.waves??=(game.level-1)*3
     if(game.levelElapsed===undefined){
@@ -175,7 +214,7 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
       game.levelElapsed=(game.waves%3)*LEVEL_SECONDS/3
       if(game.wait>0)game.wave=null
     }
-    game.wait??=isFull(game.board)?pace(index,game.level).gap:0
+    game.wait??=isFull(game.board)?pace(index,game.level).grace:0
     game.travel??=0
     if(game.wave)game.wave=lockWave(game.board,game.wave)
     else spawn(game)
@@ -185,9 +224,13 @@ function run(mode,index,level=1,score=0,restore=null,day=null){
   document.body.dataset.screen=screen='game'
   const stat=(tag,id,num,right='')=>'<div class="stats '+right+'"><div class="tag">'+tag+'</div><div class="number" id="'+id+'">'+num+'</div></div>'
   const one=daily()?stat('Daily Cubicle','level',dayLabel(game.day)):endurance()?stat(difficulties[index].name,'level','Level '+pad(level)):stat(training()?'How to play':'Challenge','level',(training()?'Step ':'Puzzle ')+pad(index+1))
-  const two=stat(endurance()?'Score':'Moves left','value','','right')
-  app.innerHTML=back('Menu')+'<section class="game">'+logo()+'<div class="hud">'+one+two+square('pause','Pause','pause')+'</div>'+
-    '<div class="meter" aria-hidden="true"></div>'+
+  const two=stat(endurance()?'Score':daily()?'Moves':'Moves left','value','','right')
+  const best=daily()&&Number(results[game.day])
+  const streak=daily()?streakLabel(game.day):''
+  const meter=daily()?'<div class="dailyScore">'+streak+
+    (best?'Best · '+best+' moves':streak?'':'Unlimited moves')+'</div>':
+    '<div class="meter" aria-hidden="true"></div>'
+  app.innerHTML=back('Menu')+'<section class="game">'+logo()+'<div class="hud">'+one+two+square('pause','Pause','pause')+'</div>'+meter+
     '<div class="stage"><div id="incoming" aria-hidden="true"></div><div id="board" tabindex="0" role="application" aria-label="Game board"></div></div>'+
     '<div class="controls"></div><div class="instructions" aria-live="polite"></div></section>'
   $('#board').addEventListener('pointerdown',down)
@@ -219,9 +262,9 @@ function renderHUD(){
     $('.controls').innerHTML='<div class="caption" id="clock"></div>'
     renderTime()
   } else {
-    target.textContent=pad(remaining())
-    meter.innerHTML=puzzle().solution.map((m,i)=>'<i class="'+(i<remaining()?'':'empty')+'"></i>').join('')
-    $('.controls').innerHTML=textBtn('undo','Undo','undo',!game.history.length)+textBtn('hint','Hint','hint')+textBtn('retry','Retry','retry')
+    target.textContent=pad(daily()?game.moves:remaining())
+    if(!daily())meter.innerHTML=puzzle().solution.map((m,i)=>'<i class="'+(i<remaining()?'':'empty')+'"></i>').join('')
+    $('.controls').innerHTML=textBtn('undo','Undo','undo',!game.history.length)+(canHint()?textBtn('hint','Hint','hint'):'')+textBtn('retry','Retry','retry')
   }
 }
 function renderTime(){
@@ -240,13 +283,28 @@ function instructions(custom){
   const area=$('.instructions')
   if(!area)return
   let msg=custom
+  if(!msg&&daily()&&game.board.length===1&&game.board[0].length===1)
+    msg='One tile left. Undo a move or retry to clear the whole board.'
   if(!msg&&guide){
     const horizontal=guide.axis==='x', dir=horizontal?(guide.by>0?'right':'left'):(guide.by>0?'down':'up')
     const n=Math.abs(guide.by)
     msg=(usingKeys?'Hold Space and move ':'Slide the highlighted '+(horizontal?'row':'column')+' ')+dir+' by '+n+(n===1?' tile.':' tiles.')
+    if(bigPuzzle()){
+      const band=bandFor(game.board,game.blocks,startPoint(game.board,guide),guide.axis)
+      if(usingKeys){
+        const sign=Math.sign(guide.by)
+        let presses=0
+        for(let i=1;i<=n;i++)if(band.allowed(i*sign))presses++
+        msg='Hold Space and press '+dir+' '+(presses===1?'once.':presses===2?'twice.':presses+' times.')
+      }else if(band.lines.size>1){
+        msg='Slide the highlighted '+(horizontal?'rows':'columns')+' '+dir+' by '+n+(n===1?' tile.':' tiles.')
+      }
+    }
     if(training()&&game.index===0)msg+=' Match the colors across each row.'
   }
   if(!msg&&endurance()&&isFull(game.board))msg='Board full! Clear a line before the next wave starts.'
+  if(!msg&&game.blocks.length&&(bigPuzzle()||endurance()&&game.level===BIG_LEVEL))
+    msg='2×2 blocks link rows and columns. Clear a line through a block to split it.'
   if(!msg&&usingKeys&&endurance())msg='Arrows select. Hold Space to slide. Hold Shift to speed up.'
   if(!msg&&usingKeys)msg='Arrows select a tile. Hold Space and use arrows to slide. P pauses.'
   if(!msg&&tapped)msg='Tap another tile in this row or column to slide.'
@@ -337,13 +395,14 @@ function highlight(){
   box.querySelector('.hintArrow')?.remove()
   const big=selection&&atSquare(game.blocks,selection)
   const selected=big||selection
+  const hintBand=guide&&bandFor(game.board,game.blocks,startPoint(game.board,guide),guide.axis)
   const grabbed=!!(held||drag||segment)
   box.classList.toggle('dragging',grabbed)
   for(const t of box.querySelectorAll('.tile')){
     const x=+t.dataset.x,y=+t.dataset.y
     const size=t.classList.contains('big')
     const focus=selected?.x===x && selected?.y===y && size===!!big
-    t.classList.toggle('marked',!!guide && guide.line===(guide.axis==='x'?y:x))
+    t.classList.toggle('marked',!!hintBand?.contains({x,y}))
     t.classList.toggle('selected',focus)
     t.classList.toggle('onLine',grabbed&&!!selection&&(segment?segment.band.contains({x,y}):selection.x===x||selection.y===y))
   }
@@ -497,10 +556,12 @@ function finishSegment(){
       sound('error');guide=valid;layout();instructions();return
     }
   }
-  if(!endurance()&&!same(prev,shifted.board)){
-    game.history.push(prev);game.points.push({...point})
+  if(endurance())game.moves++
+  else if(!same(prev,shifted.board)||!same(game.blocks,shifted.blocks)){
+    game.history.push(bigPuzzle()?{board:prev,blocks:game.blocks}:prev)
+    game.points.push({...point})
+    game.moves++
   }
-  game.moves++
   selection=shifted.point
   game.board=shifted.board
   game.blocks=shifted.blocks
@@ -586,14 +647,12 @@ async function doClears(token){
     }
   }
   busy=false
-  if(!endurance()&&!remaining()){sound('fail');dialog('lost');return}
+  if(!endurance()&&!daily()&&!remaining()){sound('fail');dialog('lost');return}
   if(training())guide=solution()
+  if(endurance()||bigPuzzle())mergeBlocks()
   if(endurance()){
-    const blocks=squares(game.board,game.blocks)
-    if(blocks.length!==game.blocks.length){
-      game.blocks=blocks
-      layout()
-    }
+    // A wave that fills the board but immediately clears a line needs only the normal gap.
+    if(!isFull(game.board)&&game.wait>0)game.wait=Math.min(game.wait,pace(game.index,game.level).gap)
     renderTime()
   }
   if(steps.length){
@@ -605,23 +664,40 @@ async function doClears(token){
   else if(steps.length)replay()
 }
 
+function mergeBlocks(){
+  const blocks=currentBlocks()
+  if(blocks.length===game.blocks.length)return
+  game.blocks=blocks
+  layout()
+}
+
 function solution(){
-  if(!game||endurance())return null
+  if(!canHint())return null
   const p=puzzle()
-  let b=p.board
-  for(let i=0;i<game.history.length;i++)b=resolve(shift(b,p.solution[i])).board
-  if(same(b,game.board))return p.solution[game.history.length]
-  const m=bestMove(game.board)
-  return m&&!resolve(shift(game.board,m)).board.length?m:null
+  const step=p.large?blockMove:({board},move)=>resolve(shift(board,move))
+  let state={board:p.board,blocks:p.large?squares(p.board):[]}
+  for(let i=0;i<game.history.length;i++)state=step(state,p.solution[i])
+  if(same(state.board,game.board)&&(!p.large||same(state.blocks,game.blocks)))
+    return p.solution[game.history.length]
+  for(const m of moves(game.board)){
+    if(step(game,m)?.board.length===0)return m
+  }
+  return null
 }
 function hint(){
+  if(!canHint())return
   const m=solution()
   if(!m){dialog('rewind');return}
   guide=m;selection=startPoint(game.board,m);tapped=null;highlight();instructions()
 }
 function undo(){
   if(!game.history.length)return
-  game.board=game.history.pop();game.moves--
+  const previous=game.history.pop()
+  if(bigPuzzle()){
+    game.board=previous.board
+    game.blocks=previous.blocks
+  }else game.board=previous
+  game.moves--
   guide=training()?solution():null;tapped=null;selection=game.points.pop()||startPoint(game.board,guide)
   renderHUD();layout();instructions();snapshot()
 }
@@ -630,9 +706,7 @@ function won(){
   effects.celebrate();sound('win')
   if(training()){dialog('learned');return}
   if(daily()){
-    const previous=store.dailyBest
-    if(!previous||previous.day<game.day||(previous.day===game.day&&game.moves<previous.moves))
-      store.dailyBest={day:game.day,moves:game.moves}
+    recordDaily(results,game.day,game.moves)
     if(store.dailySave?.day===game.day)store.dailySave=null
     save();dialog('dailywin');return
   }
@@ -682,7 +756,9 @@ async function arrive(){
   }
   game.board=b;game.waves++
   game.wave=null
-  game.wait=pace(game.index,game.level).gap;game.travel=0
+  const timing=pace(game.index,game.level)
+  game.wait=isFull(b)?timing.grace:timing.gap
+  game.travel=0
   sound('wave');layout();renderHUD()
   doClears(token)
   if(!busy&&!overlay)replay()
@@ -695,6 +771,10 @@ function timer(t){
     const clock=tick(game,dt,shifts.size>0||boostId!==null,busy)
     if(previousLevel!==game.level){
       $('#level').textContent='Level '+pad(game.level)
+      if(!busy&&!drag&&!held&&!segment){
+        mergeBlocks()
+        instructions()
+      }
       sound('start')
     }
     const launched=!busy&&spawn(game)
@@ -727,14 +807,17 @@ function dialog(which,newIndex){
       desc='Earn 10 points per dot, times level and chain. Clear the board for 500 extra. A full board ends your run when the next wave starts.'
       buttons=resume+button('home','Save and exit','blue','home')+textBtn('endrun','End run')
     }else{
-      desc='Clear full lines of at least two tiles. A straight slide counts as one move. Turning starts another move.'
+      desc=daily()?'Clear the board in as few moves as possible. No timer or move limit.':
+        'Clear full lines of at least two tiles. A straight slide counts as one move. Turning starts another move.'
       buttons=resume+button('retry','Restart','gold','retry')+(daily()?home:list+textBtn('home','Main menu'))
     }
     if(!persistent&&!training())desc+=' Progress is only available in this tab.'
   }else if(which==='dailywin'){
     ic='trophy'
     heading='Daily solved!'
-    desc=dayLabel(game.day)+' · Cleared in '+game.moves+' moves. '+(game.day===dayKey()?'The next puzzle arrives at midnight in New York.':'A new Daily Cubicle is ready.')
+    desc=dayLabel(game.day)+' · Cleared in '+game.moves+' moves'+
+      '<span class="winStreak">'+streakLabel(game.day)+'</span>'+
+      (game.day===dayKey()?'Next puzzle at midnight in New York.':'A new Daily Cubicle is ready.')
     buttons=button('share','Share result','gold','share')+
       (game.day===dayKey()?button('retry','Replay','pink','retry'):button('daily','Daily Cubicle','pink','star'))+home
   }else if(which==='win'){
@@ -757,8 +840,8 @@ function dialog(which,newIndex){
       desc='Level '+game.level+' · Score '+number(game.score)
       buttons=retry+button('scores','High scores','gold','trophy')+textBtn('home','Main menu')
     }else{
-      desc=daily()?'Undo your last move or try this Daily Cubicle again.':'Undo your last move or take another shot at puzzle '+pad(puzzleNum)+'.'
-      buttons=retry+button('undo','Undo move','blue','undo')+(daily()?textBtn('home','Main menu'):textBtn('puzzles','Puzzle list'))
+      desc='Undo your last move or take another shot at puzzle '+pad(puzzleNum)+'.'
+      buttons=retry+button('undo','Undo move','blue','undo')+textBtn('puzzles','Puzzle list')
     }
   }else if(which==='rewind'){
     ic='hint';heading='Rewind for hint?'
@@ -802,14 +885,14 @@ function openDaily(){
 }
 async function shareDaily(){
   const btn=$('[data-do="share"]')
-  const result=overlay==='dailywin'?game:store.dailyBest
-  if(!btn||btn.disabled||!result)return
+  const result=overlay==='dailywin'?game:{day:menuDay,moves:results[menuDay]}
+  if(!btn||btn.disabled||!result.moves)return
   const {day,moves}=result
-  const limit=puzzleOfDay(day).solution.length
-  // The squares show moves spent and remaining, never the player's path.
+  // Keep the message short even for long, unlimited attempts.
   const colors=['🟦','🟪','🟧','🟩']
-  const squares=Array.from({length:limit},(_,i)=>i<moves?colors[i%colors.length]:'⬜').join('')
-  const text=`Daily Cubicle · ${dayLabel(day)}, ${day.slice(0,4)}\n${squares} 🏆\nCleared in ${moves}/${limit} moves`
+  const squares=moves>30?colors.join(''):Array.from({length:moves},(_,i)=>
+    (i&&i%10===0?'\n':'')+colors[i%colors.length]).join('')
+  const text=`Daily Cubicle · ${dayLabel(day)}, ${day.slice(0,4)}\n${squares} 🏆\nCleared in ${moves} moves · 🔥 ${dailyStreak(results,day)}-day streak`
   const url='https://karimmaassen.com/cubicles/?daily'
   btn.disabled=true
   try{
@@ -947,7 +1030,7 @@ document.addEventListener('keydown',e=>{
   }
   if(!busy&&!held){
     if(!endurance()&&k==='z'&&game.history.length){action('undo');return}
-    if(!endurance()&&k==='h'){action('hint');return}
+    if(canHint()&&k==='h'){action('hint');return}
   }
   if(/^[1-7]$/.test(k)){
     keyDistance=+k

@@ -51,10 +51,10 @@ export function bestMove(board) {
 }
 export const LIMIT=8
 export const difficulties=[
-  {name:'Beginner', size:2, colors:3, speed:.54, gap:3.3},
-  {name:'Normal',   size:3, colors:4, speed:.65, gap:2.9},
-  {name:'Hard',     size:4, colors:5, speed:.77, gap:2.5},
-  {name:'Expert',   size:5, colors:5, speed:.91, gap:2.1},
+  {name:'Beginner', size:2, colors:3, speed:.80, grace:3.3},
+  {name:'Normal',   size:3, colors:4, speed:.92, grace:2.9},
+  {name:'Hard',     size:4, colors:5, speed:1.04, grace:2.5},
+  {name:'Expert',   size:5, colors:5, speed:1.18, grace:2.1},
 ]
 export const colorsFor=(d,l)=>Math.min(5,difficulties[d].colors+Math.floor((l-1)/2))
 const random=n=>Math.floor(Math.random()*n)
@@ -224,15 +224,21 @@ export const isFull=b=>b.length===LIMIT&&b[0].length===LIMIT
 export const distanceFor=b=>LIMIT-Math.min(b.length,b[0].length)
 export function pace(d,level){
   const spec=difficulties[d], exponent=Math.max(0,level-1)
-  return {speed:Math.min(2.5,spec.speed*1.065**(3*exponent)),gap:Math.max(1.05,spec.gap*.97**(3*exponent))}
+  const grace=Math.max(1.05,spec.grace*.95**exponent)
+  return {speed:Math.min(2.5,spec.speed*1.10**exponent),gap:grace/2,grace}
 }
-export function clockState(g){
-  const {speed}=pace(g.index,g.level)
+// Shorter gaps give an earlier preview. Preserve reaction time close to the rim.
+function flight(g){
+  const {speed,grace}=pace(g.index,g.level)
   const distance=g.wave?.width!=null
     ? LIMIT-Math.min(g.wave.width,g.wave.height)
     : distanceFor(g.board)
+  return {distance,speed:Math.min(speed,distance/grace)}
+}
+export function clockState(g){
+  const {speed,distance}=flight(g)
   const remaining=Math.max(0,distance-g.travel)
-  const seconds=Math.max(0,g.wait)+remaining/speed
+  const seconds=Math.max(0,g.wait)+(distance?remaining/speed:0)
   const toLevel=LEVEL_SECONDS-(g.levelElapsed||0)
   return {speed,full:isFull(g.board),seconds,progress:distance?Math.min(1,g.travel/distance):0,
     toLevel,fraction:toLevel/LEVEL_SECONDS,due:seconds<=0}
@@ -246,12 +252,19 @@ export function tick(g,seconds,fast=false,resolving=false){
     const scaled=seconds*(fast&&!isFull(g.board)?FAST_FORWARD:1)
     const pause=Math.min(g.wait,scaled)
     g.wait-=pause
-    g.travel+=(scaled-pause)*pace(g.index,g.level).speed
+    g.travel+=(scaled-pause)*flight(g).speed
   }
   return clockState(g)
 }
+// Level 6 introduces one big cubicle. Only form more once level 8 starts.
+// Earlier saves can already contain blocks. Keep these until a line clears them.
+export const BIG_LEVEL=6
+export function enduranceBlocks(board,level,existing=[]){
+  const limit=level<BIG_LEVEL?0:level<BIG_LEVEL+2?1:Infinity
+  return existing.length>=limit?existing:squares(board,existing,limit)
+}
 // Existing squares have priority, even inside a larger region of the same color.
-export function squares(board,existing=[]) {
+export function squares(board,existing=[],limit=Infinity) {
   const used=new Set(), result=[]
   const add=(x,y)=>{
     const c=board[y]?.[x]
@@ -262,7 +275,10 @@ export function squares(board,existing=[]) {
     }
   }
   for(const {x,y} of existing)add(x,y)
-  for(let y=0;y<board.length-1;y++)for(let x=0;x<board[0].length-1;x++)add(x,y)
+  for(let y=0;y<board.length-1;y++)for(let x=0;x<board[0].length-1;x++){
+    if(result.length>=limit)return result
+    add(x,y)
+  }
   return result
 }
 export const atSquare=(blocks,p)=>blocks.find(b=>p.x>=b.x&&p.x<b.x+2&&p.y>=b.y&&p.y<b.y+2)
@@ -314,4 +330,16 @@ export function afterClear(blocks,point,{rows,cols,next}){
     y:Math.min(next.length-1,p.y-rows.filter(k=>k<p.y).length)})
   const intact=blocks.filter(b=>!rows.some(r=>r===b.y||r===b.y+1)&&!cols.some(c=>c===b.x||c===b.x+1))
   return {blocks:intact.map(move),point:point?move(point):null}
+}
+
+// Simulate hints with the same linked rows, wrap restrictions and clears as play.
+export function blockMove({board,blocks},{axis,line,by}){
+  const point=axis==='x'?{x:0,y:line}:{x:line,y:0}
+  const band=bandFor(board,blocks,point,axis)
+  if(!band.allowed(by))return null
+  const shifted=slideBand(board,blocks,point,band,by)
+  const result=resolve(shifted.board)
+  blocks=shifted.blocks
+  for(const step of result.steps)blocks=afterClear(blocks,null,step).blocks
+  return {...result,blocks:squares(result.board,blocks)}
 }

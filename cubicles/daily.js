@@ -1,4 +1,4 @@
-import {shift,findLines,moves} from './engine.js'
+import {shift,findLines,moves} from './engine.js?v=30'
 
 // A calendar date, independent of the player's locale and daylight saving time.
 const calendar=new Intl.DateTimeFormat('en-US',{
@@ -11,6 +11,23 @@ export function dayKey(now=new Date()){
 export function dayLabel(key){
   const [,month,day]=key.split('-')
   return 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(month)-1]+' '+day
+}
+
+// Keys are New York calendar dates. Step through them in UTC so spring
+// and autumn clock changes never skip or double-count a calendar day.
+function yesterday(key){
+  return new Date(Date.parse(key+'T00:00:00Z')-86400000).toISOString().slice(0,10)
+}
+export function dailyStreak(results,today){
+  let day=results[today]?today:yesterday(today), count=0
+  while(results[day]){
+    count++
+    day=yesterday(day)
+  }
+  return count
+}
+export function recordDaily(results,day,moves){
+  results[day]=Math.min(results[day]??Infinity,moves)
 }
 
 // Local, integer-only PRNG. The only seed is the New York calendar day.

@@ -336,3 +336,27 @@ body[data-screen="game"] :is(.satellite,.cube){animation-play-state:paused}
   body[data-screen="home"] #cubes{opacity:.42}
   .home.saved .credit{margin-top:1dvh}
 }
+
+/* The fifth row introduces linked 2×2 cubicles. */
+.bigLabel{margin-top:7px;font-size:clamp(14px,2dvh,18px);color:#c1fc44;text-shadow:0 2px 3px #03030d}
+body[data-screen="puzzles"] .below{margin-top:2dvh}
+@media (orientation:landscape) and (max-height:600px){
+  .puzzles{width:min(78dvh,65vw);gap:4px}
+  .bigLabel{margin-top:2px;font-size:13px}
+}
+.dailyScore{display:flex;width:100%;align-items:center;gap:12px;font-size:clamp(14px,1.9dvh,17px);color:#ffda80;line-height:1.2}
+.dailyScore:before,.dailyScore:after{content:"";flex:1;height:2px;background:#515670}
+.streak,.dailyLinks{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.streak{font-weight:650;color:#ffce66;white-space:nowrap;line-height:1.35}
+.streak svg{width:1em;height:1.14em;filter:drop-shadow(0 2px #521619)}
+.dailyLinks{gap:14px;vertical-align:middle}
+.dailyLinks .shareBest{margin:0;padding:0}
+.winStreak{display:block;margin:10px auto;font-size:1.13em}
+@media (orientation:portrait) and (max-height:620px){
+  .saved .dailyLinks{gap:10px}
+  .saved .dailyLinks .shareBest{min-height:23px;margin:0}
+}
+@media (orientation:landscape) and (max-height:600px){
+  .winStreak{margin:4px auto}
+  .dailyScore{font-size:12px;gap:6px}
+}
