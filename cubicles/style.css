@@ -288,3 +288,13 @@ body[data-screen="game"] :is(.satellite,.cube){animation-play-state:paused}
   .mode .description{font-size:13px;line-height:1.16;margin-bottom:.3em}
   .mode .heading{margin-bottom:2dvh}
 }
+.credit{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:.7em;row-gap:5px;width:min(94vw,420px);bottom:max(calc(env(safe-area-inset-bottom) + 4px),2.5dvh)}
+.coffee{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;color:#ffda80;font-size:clamp(13px,min(3.9vw,2dvh),17px);text-shadow:0 2px #382037}
+.coffee svg{width:24px;flex:none;filter:drop-shadow(0 2px #180f2c)}
+.coffee:hover,.coffee:focus-visible{color:#fff3cd;text-decoration:underline;text-underline-offset:4px}
+.coffee:focus-visible{outline:2px solid currentColor}
+@media (orientation:landscape) and (max-height:600px){
+  .credit{width:auto;flex-wrap:nowrap;white-space:nowrap;bottom:env(safe-area-inset-bottom);font-size:clamp(9px,1.8vw,12px);letter-spacing:.6px}
+  .coffee{width:auto;margin-left:12px;font-size:clamp(10px,2.1vw,13px);gap:7px}
+  .coffee svg{width:19px}
+}

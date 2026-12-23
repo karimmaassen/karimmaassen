@@ -64,6 +64,17 @@ function resumeTarget(day){
   const byMode={end:store.saved,puzzle:store.puzzleSave,daily}
   return byMode[store.recent]||store.saved||store.puzzleSave||daily
 }
+function coffeeLink(){
+  return `<a class="coffee" href="https://buymeacoffee.com/karimmaassen" target="_blank" rel="noopener noreferrer">
+    <svg aria-hidden="true" viewBox="0 0 18 16" shape-rendering="crispEdges">
+      <path fill="#c6d6ff" d="M4 0h1v2H4v2H3V2h1zM8 0h1v2H8v2H7V2h1zM12 0h1v2h-1v2h-1V2h1z"/>
+      <path fill="#fff3cd" d="M1 5h13v1h3v1h1v4h-1v1h-4v1h-2v1H4v-1H2v-2H1zm13 3v2h2V8z" fill-rule="evenodd"/>
+      <path fill="#ffc34c" d="M1 6h2v5H1zm1 5h2v1h8v-1h1V7h1v5h-1v1h-2v1H4v-1H2zM0 15h15v1H0z"/>
+      <path fill="#fa2488" d="M5 8h2v1h1V8h2v2H9v1H8v1H7v-1H6v-1H5z"/>
+    </svg>
+    Buy Karim a cup of coffee
+  </a>`
+}
 function menu(name='home'){
   generation++;busy=false;game=null;resetInput();overlay=''
   announce('')
@@ -80,7 +91,7 @@ function menu(name='home'){
         button('how','How to play','blue','help')+
         button('settings','Settings','lime','gear')+
         button('scores','High scores','gold','trophy'))+
-        '<div class="credit">A GAME BY <strong>KARIM MAASSEN</strong></div>'
+        '<div class="credit">A GAME BY <strong>KARIM MAASSEN</strong>'+coffeeLink()+'</div>'
       break
     case 'play':{
       cls+=' mode'
@@ -858,12 +869,12 @@ document.addEventListener('keydown',e=>{
   if(k==='m'&&!e.repeat){action('sound');return}
   if(overlay||!game){
     if(k.startsWith('arrow')){
-      const all=[...document.querySelectorAll(overlay?'.panel button':'.page button')]
+      const all=[...document.querySelectorAll(overlay?'.panel button':'.page button, .page a[href]')]
       const jump=screen==='puzzles'&&!overlay?6:1
       const pos=all.indexOf(document.activeElement)
       const delta={arrowup:-jump,arrowdown:jump,arrowleft:-1,arrowright:1}[k]
       if(all.length){e.preventDefault();all[pos<0?0:wrap(pos+delta,all.length)].focus()}
-    }else if(k==='enter'&&!e.repeat&&document.activeElement?.tagName!=='BUTTON'){
+    }else if(k==='enter'&&!e.repeat&&!document.activeElement?.matches('button,a[href]')){
       e.preventDefault();$(overlay?'.panel button':'.page button')?.click()
     }
     return
