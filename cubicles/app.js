@@ -20,7 +20,7 @@ scenery()
 const effects=atmos()
 audioSettings(store)
 effects.motion(store.motion)
-let screen='home',parent='home',game=null,overlay='',busy=false,generation=0,scoreTab=0
+let screen='home',game=null,overlay='',busy=false,generation=0,scoreTab=0
 let selection=null,drag=null,guide=null,tapped=null,segment=null,held=false,pending=[]
 const shifts=new Set()
 let boostId=null
@@ -76,45 +76,43 @@ function coffeeLink(){
   </a>`
 }
 function menu(name='home'){
+  const url=new URL(location.href)
+  if(url.searchParams.has('daily')){
+    url.searchParams.delete('daily')
+    history.replaceState(history.state,'',url)
+  }
   generation++;busy=false;game=null;resetInput();overlay=''
   announce('')
   document.body.dataset.screen=screen=name
   let body='', cls='sub'
-  parent='home'
   menuDay=dayKey()
   const canResume=!!resumeTarget(menuDay)
   switch(name){
-    case 'home':
+    case 'home':{
       cls='home'+(canResume?' saved':'')
-      body=logo()+stack((canResume?button('resume','Resume game','pink','play'):'')+
-        button('play','Play game',canResume?'blue':'pink',canResume?'grid':'play')+
-        button('how','How to play','blue','help')+
-        button('settings','Settings','lime','gear')+
-        button('scores','High scores','gold','trophy'))+
-        '<div class="credit">A GAME BY <strong>KARIM MAASSEN</strong>'+coffeeLink()+'</div>'
-      break
-    case 'play':{
-      cls+=' mode'
-      const today=puzzleOfDay(menuDay)
       const best=store.dailyBest?.day===menuDay?store.dailyBest.moves:0
       const progress=store.dailySave?.day===menuDay&&store.dailySave.moves>0
-      const detail=best?'Solved in '+best+' moves':progress?'Continue':today.solution.length+' moves'
-      body=logo()+title('Select game mode')+stack(
+      const detail=best?'Best: '+best+' moves':progress?'Continue':puzzleOfDay(menuDay).solution.length+' moves'
+      const modes=stack((canResume?button('resume','Resume game','lime','play'):'')+
         button('endurance','Endurance','pink','clock')+
-        '<p class="description">Keep playing as waves get faster. Survive as long as you can.</p>'+
+        '<p class="description">Survive the waves as they speed up.</p>'+
         button('puzzles','Puzzle challenge','blue','puzzle')+
-        '<p class="description">Solve 24 puzzles in a limited number of moves. No timer.</p>'+
+        '<p class="description">24 puzzles. Limited moves. No timer.</p>'+
         button('daily','Daily Cubicle','gold',best?'check':'star')+
-        '<p class="description">'+dayLabel(menuDay)+' · '+detail+'<br>New at midnight in New York.</p>')
+        '<div class="description">'+dayLabel(menuDay)+' · '+detail+
+        (best?'<button class="shareBest" data-do="share">'+icon('share')+'<span>Share best</span></button>':'<br>New at midnight in New York.')+'</div>')
+      const options=stack(button('how','How to play','coal','help')+
+        button('settings','Settings','coal','gear')+
+        button('scores','High scores','coal','trophy'))
+      body=logo()+'<div class="choices">'+modes+options+'</div>'+
+        '<div class="credit">A GAME BY <strong>KARIM MAASSEN</strong>'+coffeeLink()+'</div>'
       break
     }
     case 'endurance':
-      parent='play'
       body=logo()+title('Select level')+stack(button('intro','Introduction','gold','help')+
         difficulties.map(({name},i)=>button('end-'+i,name,'blue')).join(''))
       break
     case 'puzzles':{
-      parent='play'
       const first=puzzles.findIndex((p,i)=>!store.solved[i])
       body=logo()+title('Select puzzle')+'<div class="puzzles">'+puzzles.map((p,i)=>
         '<button class="bar noIcon '+(store.solved[i]?'gold':i===first?'pink':'blue')+'" aria-label="Puzzle '+(i+1)+(store.solved[i]?', solved in '+store.solved[i]+' moves':'')+'" data-do="puzzle-'+i+'">'+(store.solved[i]?icon('check'):'')+pad(i+1)+'</button>').join('')+
@@ -136,10 +134,9 @@ function menu(name='home'){
   }
   app.innerHTML=(name==='home'?'':back())+'<section class="page '+cls+'">'+body+'</section>'
 }
-menu()
 // Refresh a menu left open across midnight. A running daily keeps its own date.
 function refreshDay(){
-  if((screen==='home'||screen==='play')&&menuDay!==dayKey())menu(screen)
+  if(screen==='home'&&menuDay!==dayKey())menu(screen)
 }
 setInterval(refreshDay,1000)
 document.addEventListener('visibilitychange',refreshDay)
@@ -718,7 +715,7 @@ function dialog(which,newIndex){
   let heading='',desc='',buttons='',ic='pause'
   const home=button('home','Main menu','blue','home')
   const resume=button('continue','Resume','pink','play')
-  const list=daily()?button('play','Game modes','blue','grid'):button('puzzles','Puzzle list','blue','grid')
+  const list=button('puzzles','Puzzle list','blue','grid')
   const retry=button('retry','Try again','pink','retry')
   const puzzleNum=game?game.index+1:0
   if(which==='pause'){
@@ -731,14 +728,15 @@ function dialog(which,newIndex){
       buttons=resume+button('home','Save and exit','blue','home')+textBtn('endrun','End run')
     }else{
       desc='Clear full lines of at least two tiles. A straight slide counts as one move. Turning starts another move.'
-      buttons=resume+button('retry','Restart','gold','retry')+list+textBtn('home','Main menu')
+      buttons=resume+button('retry','Restart','gold','retry')+(daily()?home:list+textBtn('home','Main menu'))
     }
     if(!persistent&&!training())desc+=' Progress is only available in this tab.'
   }else if(which==='dailywin'){
     ic='trophy'
     heading='Daily solved!'
     desc=dayLabel(game.day)+' · Cleared in '+game.moves+' moves. '+(game.day===dayKey()?'The next puzzle arrives at midnight in New York.':'A new Daily Cubicle is ready.')
-    buttons=(game.day===dayKey()?button('retry','Replay','pink','retry'):button('daily','Daily Cubicle','pink','star'))+list+textBtn('home','Main menu')
+    buttons=button('share','Share result','gold','share')+
+      (game.day===dayKey()?button('retry','Replay','pink','retry'):button('daily','Daily Cubicle','pink','star'))+home
   }else if(which==='win'){
     ic='trophy'
     const last=puzzleNum===puzzles.length
@@ -760,7 +758,7 @@ function dialog(which,newIndex){
       buttons=retry+button('scores','High scores','gold','trophy')+textBtn('home','Main menu')
     }else{
       desc=daily()?'Undo your last move or try this Daily Cubicle again.':'Undo your last move or take another shot at puzzle '+pad(puzzleNum)+'.'
-      buttons=retry+button('undo','Undo move','blue','undo')+(daily()?textBtn('play','Game modes'):textBtn('puzzles','Puzzle list'))
+      buttons=retry+button('undo','Undo move','blue','undo')+(daily()?textBtn('home','Main menu'):textBtn('puzzles','Puzzle list'))
     }
   }else if(which==='rewind'){
     ic='hint';heading='Rewind for hint?'
@@ -778,6 +776,9 @@ function dialog(which,newIndex){
   $('.overlay')?.remove()
   for (const child of app.children)child.inert=true
   app.insertAdjacentHTML('beforeend','<section class="overlay"><div class="panel" role="dialog" aria-modal="true" aria-label="'+heading+'"><div class="heroIcon '+(ic==='pause'?'blueIcon':'')+'">'+icon(ic)+'</div>'+title(heading)+'<p class="description">'+desc+'</p>'+stack(buttons)+'</div></section>')
+  if(which==='lost'||which==='win'){
+    $('.panel .bar').focus({preventScroll:true})
+  }
   announce(heading)
 }
 function dismiss(){
@@ -793,6 +794,59 @@ function pause(){
 }
 function resume(g){
   if(g)run(g.mode,g.index,g.level,g.score,JSON.parse(JSON.stringify(g)))
+}
+function openDaily(){
+  const day=dayKey()
+  if(store.dailySave?.day===day)resume(store.dailySave)
+  else run('daily',0,1,0,null,day)
+}
+async function shareDaily(){
+  const btn=$('[data-do="share"]')
+  const result=overlay==='dailywin'?game:store.dailyBest
+  if(!btn||btn.disabled||!result)return
+  const {day,moves}=result
+  const limit=puzzleOfDay(day).solution.length
+  // The squares show moves spent and remaining, never the player's path.
+  const colors=['🟦','🟪','🟧','🟩']
+  const squares=Array.from({length:limit},(_,i)=>i<moves?colors[i%colors.length]:'⬜').join('')
+  const text=`Daily Cubicle · ${dayLabel(day)}, ${day.slice(0,4)}\n${squares} 🏆\nCleared in ${moves}/${limit} moves`
+  const url='https://karimmaassen.com/cubicles/?daily'
+  btn.disabled=true
+  try{
+    if(navigator.share){
+      try{
+        await navigator.share({text,url})
+        return
+      }catch(error){
+        if(error.name==='AbortError'||!btn.isConnected)return
+      }
+    }
+    const message=text+'\n'+url
+    try{
+      await navigator.clipboard.writeText(message)
+    }catch{
+      if(!btn.isConnected)return
+      const dialog=document.createElement('dialog')
+      dialog.className='copyResult'
+      dialog.setAttribute('aria-label','Copy result')
+      dialog.innerHTML='<p>Select and copy your result</p><textarea readonly aria-label="Daily Cubicle result"></textarea><form method="dialog"><button class="textbutton">Close</button></form>'
+      document.body.append(dialog)
+      dialog.onclose=()=>dialog.remove()
+      dialog.querySelector('textarea').value=message
+      dialog.showModal()
+      dialog.querySelector('textarea').select()
+      return
+    }
+    if(!btn.isConnected)return
+    const label=btn.querySelector('span')
+    const original=btn.classList.contains('shareBest')?'Share best':'Share result'
+    label.textContent='Copied!'
+    announce('Result copied to clipboard')
+    clearTimeout(label.restoreTimer)
+    label.restoreTimer=setTimeout(()=>{label.textContent=original},2000)
+  }finally{
+    btn.disabled=false
+  }
 }
 function action(id){
   unlock()
@@ -820,20 +874,16 @@ function action(id){
   sound(['back','home','undo','dismiss'].includes(id)?'back':'tap')
   const [key,val]=id.split('-'), index=+val
   switch(key){
-    case 'back':if(game)pause();else menu(parent);break
-    case 'home':case 'settings':case 'play':case 'puzzles':case 'endurance':menu(key);break
+    case 'back':if(game)pause();else menu();break
+    case 'home':case 'settings':case 'puzzles':case 'endurance':menu(key);break
     case 'scores':if(val!==undefined)scoreTab=index;menu('scores');break
     case 'how':case 'intro':run('lesson',0);break
     case 'end':if(store.saved)dialog('replace',index);else run('end',index);break
     case 'new':addRecord(store.saved);run('end',index);break
     case 'load':resume(store.saved);break
     case 'resume':resume(resumeTarget(dayKey()));break
-    case 'daily':{
-      const day=dayKey()
-      if(store.dailySave?.day===day)resume(store.dailySave)
-      else run('daily',0,1,0,null,day)
-      break
-    }
+    case 'daily':openDaily();break
+    case 'share':shareDaily();break
     case 'puzzle':run('puzzle',index);break
     case 'pause':pause();break
     case 'continue':case 'dismiss':dismiss();break
@@ -856,13 +906,13 @@ document.addEventListener('click',e=>{
   if(btn&&!btn.disabled&&!btn.closest('[inert]'))action(btn.dataset.do)
 })
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey)return
+  if(e.ctrlKey||e.altKey||e.metaKey||$('.copyResult'))return
   const k=e.key.toLowerCase()
   if(k==='escape'){
     e.preventDefault()
     if(overlay){
       if(['pause','endrun','rewind','replace'].includes(overlay))dismiss()
-      else menu(daily()?'play':game?.mode==='puzzle'?'puzzles':'home')
+      else menu(game?.mode==='puzzle'?'puzzles':'home')
     }else if(screen!=='home')action('back')
     return
   }
@@ -927,3 +977,7 @@ window.addEventListener('blur',()=>{releaseBoost();releaseKey()})
 addEventListener('resize',()=>{if(game&&!busy&&!game.over)cancelDrag()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&game&&!overlay)pause()})
 addEventListener('pagehide',snapshot)
+
+// A shared link always opens the current New York puzzle, including a saved attempt.
+if(new URLSearchParams(location.search).has('daily'))openDaily()
+else menu()
