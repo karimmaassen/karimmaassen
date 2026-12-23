@@ -27,11 +27,3 @@ theme.addEventListener("click", () => {
   applyTheme(dark);
   try { localStorage.setItem("km-theme",dark ? "dark" : "light"); } catch {}
 });
-
-function showProject(hash) {
-  const target = document.getElementById(hash.slice(1));
-  if (target instanceof HTMLDetailsElement) target.open = true;
-}
-document.querySelector(".lead a").addEventListener("click", e => showProject(e.currentTarget.hash));
-window.addEventListener("hashchange",() => showProject(location.hash));
-showProject(location.hash);
