@@ -157,7 +157,8 @@ function menu(name='home'){
     case 'settings':
       body=logo()+title('Settings')+stack([['sound','Sound','sound'],['music','Music','music'],['motion','Effects','star']].map(([key,label,ic])=>
         '<button data-do="'+key+'" class="setting" aria-pressed="'+store[key]+'"><span>'+icon(ic)+label+'</span><strong>'+(store[key]?'On':'Off')+'</strong></button>').join('')+
-        '<p class="description below">Effects include moving cubes, screen shake and particles.</p>')
+        '<p class="description below">Effects include moving cubes, screen shake and particles.</p>'+
+        '<a href="../privacy.html" target="_blank" rel="noopener" style="color:var(--sky);padding:.5em 1em">Privacy</a>')
       break
     case 'scores':{
       const data=store.records[scoreTab]

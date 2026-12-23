@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy — Karim Maassen</title>
+  <link rel="icon" href="monogram.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=4">
+  <script>
+    try { document.documentElement.classList.toggle('dark', localStorage.getItem('km-theme') === 'dark'); } catch {}
+  </script>
+  <style>
+    main {max-width:40rem;margin:clamp(2rem,7vw,6rem) auto;font-size:clamp(1rem,1.8vw,1.25rem);line-height:1.55}
+    h1 {display:block;font-size:clamp(3rem,8vw,6.5rem);letter-spacing:-.07em;line-height:1}
+    p {margin:1em 0}
+    label {display:flex;align-items:center;gap:.7em;min-height:44px;font-weight:600;cursor:pointer}
+    input {width:1.25em;height:1.25em;margin:0;font:inherit;flex:none;accent-color:var(--ink)}
+    #preference-status {margin:.3em 0 0;font-size:.88em}
+    .preference {padding:1em 0;border-block:var(--line)}
+  </style>
+  <script defer src="visits.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <a class="brand" href="./" aria-label="Karim Maassen"><img src="monogram.svg" width="74" height="40" alt=""></a>
+    <nav aria-label="Main navigation"><a href="./">Portfolio</a><a href="./cubicles/">Cubicles</a></nav>
+  </header>
+  <main>
+    <h1>Privacy</h1>
+    <p>I use <a href="https://www.cloudflare.com/web-analytics/">Cloudflare Web Analytics</a> to see how many visits my portfolio and Cubicles get, which sites send people here and how fast the pages load.</p>
+    <p>Cloudflare processes page and referrer information, browser details and performance data without using analytics cookies or fingerprinting. I see aggregate statistics. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a> explains how it handles data.</p>
+    <div class="preference">
+      <label><input id="exclude-visits" type="checkbox" disabled aria-describedby="preference-status">Exclude my visits from analytics</label>
+      <p id="preference-status" role="status">Analytics is off when JavaScript is disabled.</p>
+    </div>
+    <p>Your browser stores your theme, any choice to exclude your visits and your Cubicles settings, progress and scores. Clearing site data removes them. I don’t send your game results to analytics.</p>
+    <p>Questions? <a href="mailto:karim.maassen+contact@gmail.com">Email Karim Maassen</a>.</p>
+  </main>
+</body>
+</html>
