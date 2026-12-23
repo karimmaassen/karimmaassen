@@ -1,25 +1,93 @@
-// Low-volume, synthesized arcade sounds. No assets or network calls.
+import {playMedia,stopMedia,mediaLoopPlaying} from './media.js?v=1.1.3'
+
+// Build audio on a user gesture. A saved preference alone can't start playback.
 let context, master, enabled=true, music=false, tick, step=0, next=0
-export function unlock() {
-  try {
-    if(!context) {
+let fallback=false, playback=false, clockCheck, pendingEffect
+
+function session(active){
+  // Request media playback only after the user explicitly turns sound on.
+  try{
+    if(playback&&navigator.audioSession)navigator.audioSession.type=active?'playback':'auto'
+  }catch{}
+}
+function stopMusic(){
+  clearInterval(tick)
+  tick=undefined
+}
+function cancelCheck(){
+  clearTimeout(clockCheck)
+  clockCheck=pendingEffect=null
+}
+function reset(){
+  cancelCheck()
+  stopMusic()
+  stopMedia()
+  const old=context
+  context=master=null
+  fallback=false
+  if(old){
+    old.onstatechange=null
+    if(old.state!=='closed')old.close().catch(()=>{})
+  }
+}
+function useMedia(){
+  reset()
+  fallback=true
+  sequence()
+}
+// Even a context marked "running" can have a stalled clock. Verify real
+// progress after input and interruptions, then retry only the latest sound.
+function checkClock(ctx){
+  if(clockCheck)return
+  const time=ctx.currentTime
+  clockCheck=setTimeout(()=>{
+    const effect=pendingEffect
+    cancelCheck()
+    if(document.hidden||ctx!==context||ctx.state==='closed'||(ctx.state==='running'&&ctx.currentTime>time))return
+    useMedia()
+    if(effect)sound(...effect)
+  },400)
+}
+function resume(){
+  const ctx=context
+  if(!ctx||document.hidden||!enabled)return
+  if(ctx.state==='closed')return
+  checkClock(ctx)
+  if(ctx.state!=='running')ctx.resume().catch(()=>{}) // checkClock handles a refusal or a hung resume.
+  sequence()
+}
+export function unlock(){
+  if(!enabled||document.hidden)return
+  if(context?.state==='closed')reset()
+  if(fallback){sequence();return}
+  try{
+    if(!context){
       context=new (window.AudioContext||window.webkitAudioContext)()
       master=context.createGain()
-      master.gain.value=enabled?.52:0
+      master.gain.value=.8
       master.connect(context.destination)
+      context.onstatechange=sequence
     }
-    if(context.state!=='running')context.resume().catch(()=>{})
-    sequence()
-  } catch {}
+    resume()
+  }catch{
+    useMedia()
+  }
 }
-export function audioSettings(s) {
-  enabled=s.sound
-  music=s.music
-  if(master) master.gain.setTargetAtTime(enabled?.52:0,context.currentTime,.01)
+export function audioSettings(s){
+  const wasEnabled=enabled
+  enabled=s.sound!==false
+  music=!!s.music
+  if(!enabled){
+    reset()
+    session(false)
+    playback=false
+    return
+  }
+  if(!wasEnabled){playback=true;session(true)}
+  if(!music)stopMedia()
   sequence()
 }
 function tone(hz, duration, volume, delay=0, type='square',endHz) {
-  if(!context||!enabled) return
   const t=context.currentTime+delay, osc=context.createOscillator(), gain=context.createGain()
   osc.type=type
   osc.frequency.setValueAtTime(hz,t)
@@ -30,7 +98,23 @@ function tone(hz, duration, volume, delay=0, type='square',endHz) {
   osc.connect(gain);gain.connect(master)
   osc.start(t);osc.stop(t+duration+.01)
 }
-export function sound(event, value=0) {
+export function sound(event,value=0){
+  if(!enabled||document.hidden||(!context&&!fallback))return
+  if(!fallback&&context.state!=='closed'){
+    try{
+      checkClock(context)
+      pendingEffect=[event,value]
+      effect(event,value,tone)
+      return
+    }catch{
+      useMedia()
+    }
+  }
+  const notes=[]
+  effect(event,value,(...args)=>notes.push(args))
+  playMedia(notes)
+}
+function effect(event,value,tone){
   const chime=(notes,len=.08,v=.095)=>notes.forEach((f,i)=>{
     tone(f,len*2.7,v,i*len,'square')
     tone(f/2,len*3,v*1.1,i*len,'triangle')
@@ -54,27 +138,66 @@ export function sound(event, value=0) {
     case 'win':chime([523,659,784,1047,784,1047,1319,1568],.088);break
   }
 }
-// 16th-note chip loop, scheduled on the audio clock.
-function sequence() {
-  if(!context||!enabled||!music||document.hidden) {
-    clearInterval(tick); tick=undefined; return
+
+// Both outputs use the same 16th-note chip loop.
+const beat=.154
+function musicStep(step,time,tone){
+  const part=(step>>4)%4, i=step%16
+  const root=[50,46,53,48][part]
+  const triad=[0,part?4:3,7,12,14,19]
+  const hz=n=>440*Math.pow(2,(n-69)/12)
+  if(i%4===0||i===7||i===10)tone(hz(root-12+(i===10?7:0)),.36,.135,time,'triangle')
+  const note=[3,-1,2,-1,-1,1,2,-1,4,-1,3,2,-1,-1,1,-1][i]
+  if(note>=0)tone(hz(root+triad[note]+12),.23,.023,time,'square')
+  if(i%4===0)tone(115,.13,.09,time,'sine',39)
+}
+function sequence(){
+  if(!enabled||!music||document.hidden||(!fallback&&context?.state!=='running')){
+    stopMusic()
+    return
+  }
+  if(fallback){
+    if(mediaLoopPlaying())return
+    const notes=[]
+    for(let i=0;i<64;i++)musicStep(i,i*beat,(...args)=>notes.push(args))
+    playMedia(notes,64*beat)
+    return
   }
   if(tick)return
   next=context.currentTime+.12
   const pump=()=>{
-    if(next<context.currentTime) next=context.currentTime+.03
-    while(next<context.currentTime+.15) {
-      const time=next-context.currentTime, part=(step>>4)%4, i=step%16
-      const root=[50,46,53,48][part]
-      const triad=[0,part?4:3,7,12,14,19]
-      const hz=n=>440*Math.pow(2,(n-69)/12)
-      if(i%4===0||i===7||i===10)tone(hz(root-12+(i===10?7:0)),.36,.135,time,'triangle')
-      const note=[3,-1,2,-1,-1,1,2,-1,4,-1,3,2,-1,-1,1,-1][i]
-      if(note>=0)tone(hz(root+triad[note]+12),.23,.023,time,'square')
-      if(i%4===0) tone(115,.13,.09,time,'sine',39)
-      step++;next+=.154
+    const now=context.currentTime
+    if(next<now)next=now+.03
+    try{
+      while(next<now+.15){
+        musicStep(step++,next-now,tone)
+        next+=beat
+      }
+    }catch{
+      useMedia()
     }
   }
   tick=setInterval(pump,75);pump()
 }
-document.addEventListener('visibilitychange',sequence)
+function background(){
+  cancelCheck()
+  stopMusic()
+  stopMedia()
+  if(context?.state==='running')context.suspend().catch(()=>{})
+  session(false)
+}
+function foreground(){
+  if(document.hidden||!enabled)return
+  session(true)
+  if(fallback)sequence()
+  else resume()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?background():foreground())
+window.addEventListener('pagehide',background)
+window.addEventListener('pageshow',foreground)
+window.addEventListener('focus',foreground)
+// Touch-down alone need not grant playback. Retry on release, including a
+// direct Daily swipe that never generates a button click.
+document.addEventListener('touchend',()=>{
+  if(context&&context.state!=='running')unlock()
+},{capture:true,passive:true})

@@ -7,7 +7,7 @@ import {wrap,shift,resolve,moves,blockMove,enduranceBlocks,BIG_LEVEL,difficultie
 import {dailyCheck} from './finish.js?v=1.1.1'
 import {canFinishPuzzle} from './routes.js?v=1.1.1'
 import {beginPath,trace,nearest} from './controls.js'
-import {unlock,sound,audioSettings} from './sound.js'
+import {unlock,sound,audioSettings} from './sound.js?v=1.1.3'
 
 const $=q=>document.querySelector(q)
 const app=$('#app')
@@ -989,11 +989,10 @@ async function shareDaily(){
   }
 }
 function action(id){
-  unlock()
   if(['sound','music','motion'].includes(id)){
     store[id]=!store[id]
     if(id==='music'&&store.music)store.sound=true
-    audioSettings(store);effects.motion(store.motion);save();utilities()
+    audioSettings(store);unlock();effects.motion(store.motion);save();utilities()
     if(screen==='settings'){
       for(const key of ['sound','music','motion']){
         const btn=$('.setting[data-do="'+key+'"]')
@@ -1001,8 +1000,9 @@ function action(id){
         btn.querySelector('strong').textContent=store[key]?'On':'Off'
       }
     }
-    sound('tap');return
+    sound(id==='sound'?'start':'tap');return
   }
+  unlock()
   if(id==='fullscreen'){
     sound('tap')
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
