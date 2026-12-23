@@ -27,3 +27,59 @@ theme.addEventListener("click", () => {
   applyTheme(dark);
   try { localStorage.setItem("km-theme",dark ? "dark" : "light"); } catch {}
 });
+
+const form = document.querySelector(".contact-form");
+const message = form.elements.namedItem("message");
+const email = form.elements.namedItem("email");
+const send = form.querySelector("button");
+const statusLine = form.querySelector(".response");
+const fallback = form.querySelector(".fallback");
+const mailto = fallback.href;
+
+function clearStatus() {
+  statusLine.textContent = "";
+  fallback.hidden = true;
+  fallback.href = mailto;
+  message.setCustomValidity("");
+}
+form.addEventListener("input", clearStatus);
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (send.disabled) return;
+  clearStatus();
+  if (!message.value.trim()) {
+    message.setCustomValidity("Please enter a message.");
+    message.reportValidity();
+    return;
+  }
+
+  const data = new FormData(form);
+  if (data.get("_honey")) return;
+  const endpoint = new URL(form.action);
+  endpoint.pathname = "/ajax" + endpoint.pathname;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  send.disabled = message.readOnly = email.readOnly = true;
+  send.textContent = "Sending…";
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST", headers: {Accept: "application/json"},
+      body: data, signal: controller.signal, credentials: "omit"
+    });
+    const result = await response.json();
+    if (!response.ok || String(result.success) !== "true" || /activat|confirm your email/i.test(result.message || "")) {
+      throw new Error("Unconfirmed submission");
+    }
+    form.reset();
+    statusLine.textContent = "Thanks, your message has been sent.";
+  } catch {
+    statusLine.textContent = "I couldn’t confirm delivery. Your message is still here. Try again or email me directly.";
+    const body = message.value + "\n\nReply to " + email.value;
+    fallback.href = mailto + "?subject=Website%20enquiry&body=" + encodeURIComponent(body);
+    fallback.hidden = false;
+  } finally {
+    clearTimeout(timeout);
+    send.disabled = message.readOnly = email.readOnly = false;
+    send.textContent = "Send message";
+  }
+});
