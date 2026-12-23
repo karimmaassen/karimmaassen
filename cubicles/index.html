@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#080918">
+  <meta name="description" content="Slide rows and columns, line up colors and clear the board. Cubicles, a puzzle game by Karim Maassen.">
+  <title>Cubicles</title>
+  <link rel="icon" href="./cube.svg">
+  <link rel="preload" href="./pixel.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-screen="home">
+  <div id="world" aria-hidden="true">
+    <div id="sky"></div>
+    <div id="floor"></div>
+    <canvas id="stars"></canvas>
+    <div id="cubes"></div>
+  </div>
+  <div id="utility"></div>
+  <main id="app"></main>
+  <canvas id="effects" aria-hidden="true"></canvas>
+  <div role="status" id="status" class="sr"></div>
+  <noscript>Enable JavaScript to play Cubicles.</noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
