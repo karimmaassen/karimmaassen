@@ -6,7 +6,7 @@ import {wrap,shift,resolve,moves,blockMove,enduranceBlocks,BIG_LEVEL,difficultie
   approach,lockWave,landing,dock,isFull,clockState,tick} from './engine.js?v=1.1.1'
 import {dailyCheck} from './finish.js?v=1.1.1'
 import {canFinishPuzzle} from './routes.js?v=1.1.1'
-import {beginPath,trace,nearest} from './controls.js'
+import {beginPath,trace,nearest} from './controls.js?v=1.1.7'
 import {unlock,sound,audioSettings} from './sound.js?v=1.1.3'
 
 const $=q=>document.querySelector(q)

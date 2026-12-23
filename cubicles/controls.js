@@ -16,13 +16,14 @@ export function trace(path,x,y) {
   }else{
     const along=path.axis==='x'?dx:dy
     const cross=path.axis==='x'?dy:dx
-    if(Math.abs(cross)>Math.abs(along)*1.12){
+    // Let diagonal jitter fade quickly. A clear turn can still start mid-tile.
+    if(Math.abs(cross)>Math.abs(along)*1.55){
       if(cross*path.cross<0)path.cross=0
       path.cross+=cross
     }else{
-      path.cross*=.34
+      path.cross*=.15
     }
-    const turn=Math.min(16,Math.max(7,path.size*.21))
+    const turn=Math.min(24,Math.max(12,path.size*.4))
     if(Math.abs(path.cross)>=turn){
       path.axis=path.axis==='x'?'y':'x'
       path.offset=path.cross
